@@ -1,0 +1,138 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { CameraIcon, SocialIcon } from "@/components/Icons";
+import { MoonGate } from "@/components/MoonGate";
+import { WindChimes } from "@/components/WindChimes";
+import { GARDEN_ART } from "@/lib/garden-art";
+import { site, socials, topics } from "@/lib/site";
+
+export const metadata: Metadata = {
+  title: "About",
+  description: "Who Shivani Maurya is, what she writes about, and where to find her.",
+};
+
+/** A corner of the garden painting for each stamp: centre (fractions of the image) and zoom. */
+const STAMP_ART: Record<string, { x: number; y: number; zoom: number }> = {
+  substack: { x: 0.05, y: 0.5, zoom: 4.2 }, // the lantern, for long letters by lamplight
+  medium: { x: 0.66, y: 0.42, zoom: 3.6 }, // the mountain
+  x: { x: 0.84, y: 0.87, zoom: 4 }, // the koi, quick and bright
+  linkedin: { x: 0.72, y: 0.64, zoom: 3.4 }, // the bridge, for connections
+};
+
+function stampArt(key: string): React.CSSProperties {
+  const v = STAMP_ART[key] ?? STAMP_ART.medium;
+  const fx = 1 / v.zoom;
+  const fy = GARDEN_ART.width / GARDEN_ART.height / ((4 / 3) * v.zoom);
+  const at = (c: number, f: number) => `${Math.min(100, Math.max(0, ((c - f / 2) / (1 - f)) * 100)).toFixed(1)}%`;
+  return {
+    backgroundImage: `url(${GARDEN_ART.src})`,
+    backgroundSize: `${v.zoom * 100}% auto`,
+    backgroundPosition: `${at(v.x, fx)} ${at(v.y, fy)}`,
+  };
+}
+
+function Postmark({ id }: { id: string }) {
+  return (
+    <svg className="stamp__postmark" viewBox="0 0 170 110" aria-hidden="true">
+      <defs>
+        <path id={`ring-${id}`} d="M55 55m-36 0a36 36 0 1 1 72 0a36 36 0 1 1-72 0" />
+      </defs>
+      <circle cx="55" cy="55" r="46" fill="none" stroke="currentColor" strokeWidth="2.5" />
+      <circle cx="55" cy="55" r="27" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <text fontSize="9.5" fontWeight="700" letterSpacing="2.2" fill="currentColor">
+        <textPath href={`#ring-${id}`}>SHIVANI&apos;S GARDEN · SENT WITH LOVE ·</textPath>
+      </text>
+      {[0, 72, 144, 216, 288].map((r) => (
+        <path key={r} transform={`rotate(${r} 55 55)`} fill="currentColor" d="M55 55c-3-2.2-4-6-2.6-9.4.5-1.2 1.4-2 2.2-2.5l.4 1.2.4-1.2c.8.5 1.7 1.3 2.2 2.5C59 49 58 52.8 55 55Z" />
+      ))}
+      <path d="M104 34q9-6 18 0t18 0 18 0M104 48q9-6 18 0t18 0 18 0M104 62q9-6 18 0t18 0 18 0M104 76q9-6 18 0t18 0 18 0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export default function AboutPage() {
+  return (
+    <div className="page page--top about-page">
+      {/* Through the moon gate */}
+      <section className="intro">
+        <MoonGate src={site.portrait} alt="Illustrated portrait of Shivani Maurya in a pink blazer" />
+        <div className="intro__text glass glass--strong">
+          <p className="garden-head__eyebrow">nice to meet you</p>
+          <h1 className="intro__title">
+            Hi, I&apos;m <em>Shivani</em>.
+          </h1>
+          {/* Placeholder bio: rewrite this in your own words */}
+          <p className="intro__lede">
+            I&apos;m a writer. I write essays and letters about attention, growth, books and the quiet parts of
+            ordinary life.
+          </p>
+          <p>
+            I started writing to understand my own thoughts, and kept going because people wrote back. Most of my long
+            pieces live on Substack and Medium; the shorter, scrappier ones show up on X and LinkedIn.
+          </p>
+          <p>
+            This site is the garden where all of it grows together. Some pieces bloom, some fall, and new ones come up
+            every season.
+          </p>
+          <p className="intro__sign">Shivani</p>
+          <div className="hero__actions">
+            <Link href="/writing" className="btn btn--primary">
+              Read my writing
+            </Link>
+            <Link href="/memory" className="memory-btn">
+              <span className="memory-btn__print" aria-hidden="true">
+                <span />
+              </span>
+              <span className="memory-btn__lens" aria-hidden="true">
+                <CameraIcon size={18} />
+              </span>
+              <span className="memory-btn__label">Create a beautiful memory</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* What I write about, on wind chimes */}
+      <section className="about-section" aria-labelledby="topics-title">
+        <header className="garden-head">
+          <p className="garden-head__eyebrow">the things I keep coming back to</p>
+          <h2 id="topics-title" className="garden-head__title">
+            What I write <em>about</em>
+          </h2>
+          <p className="garden-head__lede">Each one hangs on a glass wind chime. Brush past and listen.</p>
+        </header>
+        <WindChimes topics={topics} />
+      </section>
+
+      {/* Find me, as postage stamps */}
+      <section className="about-section" aria-labelledby="find-title">
+        <header className="garden-head">
+          <p className="garden-head__eyebrow">every letter goes out from one of these</p>
+          <h2 id="find-title" className="garden-head__title">
+            Where to <em>find</em> me
+          </h2>
+        </header>
+        <ul className="stamps">
+          {socials.map((s) => (
+            <li key={s.key}>
+              <a href={s.url} target="_blank" rel="noopener noreferrer" className="stamp" data-platform={s.key}>
+                <span className="stamp__paper">
+                  <span className="stamp__face">
+                    <span className="stamp__art" style={stampArt(s.key)} />
+                    <span className="stamp__name">
+                      <SocialIcon name={s.key} size={16} />
+                      {s.label}
+                    </span>
+                    <span className="stamp__handle">{s.handle}</span>
+                  </span>
+                </span>
+                <Postmark id={s.key} />
+                <span className="stamp__blurb">{s.blurb}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
