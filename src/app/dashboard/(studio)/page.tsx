@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { after } from "next/server";
 import { EyeIcon, PenIcon, PinIcon, PlusIcon, TrashIcon } from "@/components/Icons";
 import { ActionButton } from "@/components/studio/ActionButton";
 import { StudioNotice } from "@/components/studio/StudioNotice";
 import { requireAdmin } from "@/lib/auth";
-import { canSave, loadProjects, storage } from "@/lib/content";
+import { loadProjects } from "@/lib/content";
 import { formatDate } from "@/lib/format";
+import { tidyUp } from "@/lib/maintenance";
 import { sampleProjects } from "@/lib/projects";
 import type { Project } from "@/lib/types";
 import { deleteProject, setDraft, togglePin } from "../actions";
@@ -15,27 +17,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 type Props = { searchParams: Promise<{ saved?: string; deleted?: string }> };
 
-function StorageNote({ writable }: { writable: boolean }) {
-  if (storage() === "blob") {
-    return <p className="studio-note">Connected to Vercel Blob. Everything you save is live on your site straight away.</p>;
-  }
-  if (!writable) {
-    return (
-      <p className="studio-note studio-note--warn">
-        This live copy of the site can only show your projects. To edit here, open your project on Vercel, go to Storage, create
-        a Blob store and connect it, then redeploy. Or edit on your computer and push.
-      </p>
-    );
-  }
-  return (
-    <p className="studio-note">
-      Saving on this computer, to <code>content/projects.json</code> (uploads go to <code>public/uploads/</code>). Commit and
-      push them to publish.
-    </p>
-  );
-}
-
-function Row({ project: p, writable }: { project: Project; writable: boolean }) {
+function Row({ project: p }: { project: Project }) {
   const cover = p.media.type === "video" ? p.media.poster : p.media.src;
   const edit = `/dashboard/edit/${p.slug}`;
   return (
@@ -71,18 +53,18 @@ function Row({ project: p, writable }: { project: Project; writable: boolean }) 
             <EyeIcon size={15} /> View
           </a>
         )}
-        <form action={togglePin.bind(null, p.slug)}>
-          <ActionButton className="chip-button" disabled={!writable || p.draft}>
+        <form action={togglePin.bind(null, p.slug, Boolean(p.featured))}>
+          <ActionButton className="chip-button" disabled={p.draft}>
             <PinIcon size={15} /> {p.featured ? "Unpin" : "Pin"}
           </ActionButton>
         </form>
         <form action={setDraft.bind(null, p.slug, !p.draft)}>
-          <ActionButton className="chip-button" disabled={!writable}>
+          <ActionButton className="chip-button">
             {p.draft ? "Publish" : "Unpublish"}
           </ActionButton>
         </form>
         <form action={deleteProject.bind(null, p.slug)}>
-          <ActionButton className="chip-button chip-button--danger" disabled={!writable} confirm={`Delete “${p.title}”? This can't be undone.`}>
+          <ActionButton className="chip-button chip-button--danger" confirm={`Delete “${p.title}”? This can't be undone.`}>
             <TrashIcon size={15} /> Delete
           </ActionButton>
         </form>
@@ -94,7 +76,8 @@ function Row({ project: p, writable }: { project: Project; writable: boolean }) 
 export default async function DashboardPage({ searchParams }: Props) {
   await requireAdmin();
   const [{ saved, deleted }, projects] = await Promise.all([searchParams, loadProjects()]);
-  const writable = canSave();
+  // tidy away unused uploads now and then, after the page is sent
+  after(tidyUp);
   const drafts = projects.filter((p) => p.draft).length;
   const savedProject = saved ? projects.find((p) => p.slug === saved) : undefined;
   // still the starter projects that came with the site
@@ -122,18 +105,14 @@ export default async function DashboardPage({ searchParams }: Props) {
       )}
       {deleted && <StudioNotice text="The project is deleted." />}
 
-      <StorageNote writable={writable} />
       {samples && (
-        <p className="studio-note">
-          These are the sample projects the site came with. Edit them, delete them, or add your own; the first save makes them
-          yours.
-        </p>
+        <p className="studio-note">These are the sample projects the site came with. Edit them, delete them, or add your own.</p>
       )}
 
       {projects.length ? (
         <ul className="studio-list">
           {projects.map((p) => (
-            <Row key={p.slug} project={p} writable={writable} />
+            <Row key={p.slug} project={p} />
           ))}
         </ul>
       ) : (

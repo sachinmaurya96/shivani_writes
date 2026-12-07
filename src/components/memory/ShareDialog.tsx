@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { shareMemory } from "@/lib/api";
-import type { WallMemory } from "@/lib/types";
 import { shrinkPhoto, type Memory } from "./film";
 import { PrintFace } from "./PrintFace";
 
@@ -10,13 +9,16 @@ interface ShareDialogProps {
   /** The print being pinned, or null when the dialog is closed */
   memory: Memory | null;
   onClose: () => void;
-  onShared: (pinned: WallMemory) => void;
+  /** Sent: it waits for approval before it appears on the wall */
+  onShared: () => void;
 }
 
-/** "Pin this to the wall?" Everyone will see it, so we ask first. */
+/** "Pin this to the wall?" Everyone will see it once it's approved, so we ask first. */
 export function ShareDialog({ memory, onClose, onShared }: ShareDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
+  // a field people never see; bots fill it in
+  const [website, setWebsite] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "error">("idle");
   const [error, setError] = useState("");
 
@@ -34,21 +36,23 @@ export function ShareDialog({ memory, onClose, onShared }: ShareDialogProps) {
     if (!memory || status === "sending") return;
     setStatus("sending");
     try {
-      const pinned = {
+      const taken = new Date(memory.takenAt);
+      const res = await shareMemory({
         photo: await shrinkPhoto(memory.photo),
         frame: memory.frame,
         seed: memory.seed,
         words: memory.words.trim(),
         name: name.trim() || undefined,
-        takenAt: new Date(memory.takenAt).toISOString().slice(0, 10),
-      };
-      const res = await shareMemory(pinned);
+        // the day on the print, in the visitor's own time zone
+        takenAt: new Date(taken.getTime() - taken.getTimezoneOffset() * 60000).toISOString().slice(0, 10),
+        website,
+      });
       if (!res.ok) {
         setError(res.error ?? "Couldn't pin it just now. Try again in a minute.");
         setStatus("error");
         return;
       }
-      onShared({ ...pinned, id: `wall-${memory.id}` });
+      onShared();
     } catch {
       setError("Couldn't pin it just now. Try again in a minute.");
       setStatus("error");
@@ -69,12 +73,16 @@ export function ShareDialog({ memory, onClose, onShared }: ShareDialogProps) {
               Pin it to the <em>memory wall</em>?
             </h2>
             <p className="share__note">
-              Everyone who visits the garden will see this print. Sign it with your first name if you like.
+              Once it&apos;s approved, everyone who visits the garden will see this print. Sign it with your first name if you like.
             </p>
             {!memory.words.trim() && <p className="share__hint">It has no words yet. Close this and write some on the print first if you like.</p>}
             <label className="field">
               <span className="sr-only">Your first name (optional)</span>
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="your first name (optional)" maxLength={24} autoComplete="given-name" />
+            </label>
+            <label className="share__trap" aria-hidden="true">
+              Leave this empty
+              <input name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" />
             </label>
             {status === "error" && (
               <p className="form-error" role="alert">
@@ -86,7 +94,7 @@ export function ShareDialog({ memory, onClose, onShared }: ShareDialogProps) {
                 Not now
               </button>
               <button type="submit" className="btn btn--primary" disabled={status === "sending"}>
-                {status === "sending" ? "Pinning…" : "Yes, pin it"}
+                {status === "sending" ? "Sending…" : "Yes, pin it"}
               </button>
             </div>
           </div>

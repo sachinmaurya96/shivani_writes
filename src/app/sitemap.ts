@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { getProjects } from "@/lib/content";
 import { absoluteUrl } from "@/lib/format";
 
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const projects = await getProjects();
   const latest = projects[0]?.date;

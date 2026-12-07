@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { MemoryBooth } from "@/components/memory/MemoryBooth";
-import { getMemories } from "@/lib/api";
+import { getWall } from "@/lib/memory-store";
 import { site } from "@/lib/site";
+import type { WallPage } from "@/lib/types";
+
+// the wall also refreshes the moment a print is approved or removed in the dashboard
+export const revalidate = 300;
 
 const description = "A little photo booth in the garden: take a photo, frame it in flowers, write a few good words and keep it.";
 
@@ -20,8 +24,18 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: "Create a beautiful memory", description, images: ["/projects/memory-booth.webp"] },
 };
 
+/** The newest approved prints, or null if the wall can't be reached (the page says so, and the booth still works). */
+async function firstPage(): Promise<WallPage | null> {
+  try {
+    return await getWall();
+  } catch (problem) {
+    console.error("The memory wall couldn't load.", problem instanceof Error ? problem.message : problem);
+    return null;
+  }
+}
+
 export default async function MemoryPage() {
-  const wall = await getMemories();
+  const wall = await firstPage();
   return (
     <div className="page page--top memory">
       <header className="garden-head memory__head">
@@ -30,7 +44,7 @@ export default async function MemoryPage() {
           Create a <em>beautiful</em> memory
         </h1>
         <p className="garden-head__lede">
-          Smile into the lens, let a print bloom in your hands, then write a few good words on it. Keep it, or pin it
+          Smile into the lens, let a print bloom in your hands, then write a few good words on it. Keep it, or send it
           to the memory wall below.
         </p>
       </header>

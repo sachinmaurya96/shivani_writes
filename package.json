@@ -7,23 +7,29 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "doctor": "tsx --conditions=react-server scripts/doctor.ts",
+    "setup:cloudinary": "tsx --conditions=react-server scripts/setup-cloudinary.ts",
+    "import:projects": "tsx --conditions=react-server scripts/import-projects.ts",
+    "backup": "tsx --conditions=react-server scripts/backup.ts"
   },
   "dependencies": {
     "@fontsource-variable/bodoni-moda": "^5.3.0",
     "@fontsource-variable/caveat": "^5.3.0",
     "@fontsource-variable/figtree": "^5.3.0",
     "@react-three/fiber": "^9.8.2",
+    "@supabase/supabase-js": "^2.120.0",
     "@tiptap/extension-bubble-menu": "^3.35.1",
     "@tiptap/extension-floating-menu": "^3.35.1",
     "@tiptap/extension-placeholder": "^3.35.1",
     "@tiptap/pm": "^3.35.1",
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
-    "@vercel/blob": "^2.9.0",
     "next": "16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
@@ -31,9 +37,8 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
-    "typescript": "^5"
-  },
-  "overrides": {
-    "zod": "^4.6.7"
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

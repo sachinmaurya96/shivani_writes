@@ -1,7 +1,16 @@
-/** A screenshot or a short screen recording of a project. */
+/**
+ * A screenshot or a short screen recording of a project. Uploads carry their
+ * Cloudinary public ids; pictures that ship with the site (public/projects/) don't.
+ */
 export type ProjectMedia =
-  | { type: "image"; src: string; alt: string; width: number; height: number }
-  | { type: "video"; src: string; poster: string; alt: string; width: number; height: number };
+  | { type: "image"; src: string; alt: string; width: number; height: number; publicId?: string }
+  | { type: "video"; src: string; poster: string; alt: string; width: number; height: number; publicId?: string; posterPublicId?: string };
+
+/** The largest picture and video the dashboard can upload, in bytes (from the Cloudinary account). */
+export interface UploadLimits {
+  image: number;
+  video: number;
+}
 
 /** Inline styling inside the story: bold, italic and links. */
 export type StoryMark = { type: "bold" } | { type: "italic" } | { type: "link"; attrs: { href: string } };
@@ -47,10 +56,10 @@ export interface Project {
 /** The flower frame around a memory print. */
 export type MemoryFrame = "sakura" | "wisteria" | "maple";
 
-/** A print someone pinned to the wall on the memory page. Your backend should return these. */
+/** A print someone pinned to the wall on the memory page, once it's approved. */
 export interface WallMemory {
   id: string;
-  /** URL of the square photo */
+  /** Signed address of the square photo */
   photo: string;
   frame: MemoryFrame;
   /** Seeds the garland so it looks the same every time */
@@ -64,6 +73,13 @@ export interface WallMemory {
 
 /** What the memory page sends when someone pins a print. The photo is a JPEG data URL. */
 export type NewMemory = Omit<WallMemory, "id">;
+
+/** One page of the memory wall, newest first. */
+export interface WallPage {
+  memories: WallMemory[];
+  /** Pass back to get the next page; null when there are no more */
+  nextCursor: string | null;
+}
 
 export interface ApiResult {
   ok: boolean;

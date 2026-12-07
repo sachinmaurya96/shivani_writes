@@ -1,52 +1,73 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Storage } from "@/lib/content";
-import { MAX_UPLOAD_MB, MEDIA_TYPES } from "@/lib/project-draft";
-import type { ProjectMedia } from "@/lib/types";
+import { MEDIA_TYPES, POSTER_TYPES } from "@/lib/project-draft";
+import type { ProjectMedia, UploadLimits } from "@/lib/types";
 import { CloseIcon, FilmIcon, RestartIcon, UploadIcon } from "../Icons";
-import { preparePicture, uploadFile, videoCover } from "./media";
+import { dropUpload, preparePicture, uploadFile, videoCover } from "./media";
 
 interface Props {
   value: ProjectMedia | null;
   onChange: (media: ProjectMedia | null) => void;
-  storage: Storage;
+  /** The largest picture and video the Cloudinary account takes */
+  limits: UploadLimits;
   errors: { media?: string; alt?: string; poster?: string };
   disabled?: boolean;
 }
 
+const megabytes = (bytes: number) => `${Math.floor(bytes / 1048576)} MB`;
+
 /** The project's picture or video: drop it in, watch it upload, then describe it. */
-export function MediaField({ value, onChange, storage, errors, disabled }: Props) {
+export function MediaField({ value, onChange, limits, errors, disabled }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const coverRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<{ label: string; percent: number } | null>(null);
   const [problem, setProblem] = useState("");
   const [dragging, setDragging] = useState(false);
+  // uploads made here and not saved yet, let go of when replaced or removed
+  const fresh = useRef(new Set<string>());
 
   const step = (label: string) => {
     setBusy({ label, percent: 0 });
     return (percent: number) => setBusy({ label, percent });
   };
+  const upload = async (file: File, purpose: "media" | "poster", label: string) => {
+    const uploaded = await uploadFile(file, purpose, step(label));
+    fresh.current.add(uploaded.publicId);
+    return uploaded;
+  };
+  const letGo = (...ids: (string | undefined)[]) => {
+    for (const id of ids) {
+      if (id && fresh.current.delete(id)) dropUpload(id);
+    }
+  };
+  const tooBig = (file: File, max: number, kind: string) => (file.size > max ? `That ${kind} is over ${megabytes(max)}, the most your Cloudinary plan takes. Try a shorter clip or a smaller file.` : "");
 
   async function take(file: File) {
     setProblem("");
     if (!MEDIA_TYPES.includes(file.type)) return setProblem("Use a JPG, PNG, WebP, AVIF or GIF picture, or an MP4 or WebM video.");
-    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) return setProblem(`That file is over ${MAX_UPLOAD_MB} MB. Try a shorter clip or a smaller picture.`);
     const alt = value?.alt ?? "";
     try {
+      let next: ProjectMedia;
       if (file.type.startsWith("video/")) {
+        const big = tooBig(file, limits.video, "video");
+        if (big) return setProblem(big);
         step("Opening the video");
         const { width, height, cover } = await videoCover(file);
-        const src = await uploadFile(file, storage, step("Uploading the video"));
-        const poster = cover ? await uploadFile(cover, storage, step("Uploading its cover")) : "";
+        const video = await upload(file, "media", "Uploading the video");
+        const poster = cover ? await upload(cover, "poster", "Uploading its cover") : null;
         if (!cover) setProblem("Couldn't take a cover from the video in this browser. Add one with “Change cover”.");
-        onChange({ type: "video", src, poster, alt, width, height });
+        next = { type: "video", src: video.src, publicId: video.publicId, poster: poster?.src ?? "", ...(poster && { posterPublicId: poster.publicId }), alt, width: video.width || width, height: video.height || height };
       } else {
         step("Getting the picture ready");
         const picture = await preparePicture(file);
-        const src = await uploadFile(picture.file, storage, step("Uploading the picture"));
-        onChange({ type: "image", src, alt, width: picture.width, height: picture.height });
+        const big = tooBig(picture.file, limits.image, "picture");
+        if (big) return setProblem(big);
+        const image = await upload(picture.file, "media", "Uploading the picture");
+        next = { type: "image", src: image.src, publicId: image.publicId, alt, width: image.width || picture.width, height: image.height || picture.height };
       }
+      if (value) letGo(value.publicId, value.type === "video" ? value.posterPublicId : undefined);
+      onChange(next);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "That upload didn't work. Try again.");
     } finally {
@@ -60,8 +81,11 @@ export function MediaField({ value, onChange, storage, errors, disabled }: Props
     try {
       step("Getting the cover ready");
       const picture = await preparePicture(file);
-      const poster = await uploadFile(picture.file, storage, step("Uploading the cover"));
-      onChange({ ...value, poster });
+      const big = tooBig(picture.file, limits.image, "picture");
+      if (big) return setProblem(big);
+      const cover = await upload(picture.file, "poster", "Uploading the cover");
+      letGo(value.posterPublicId);
+      onChange({ ...value, poster: cover.src, posterPublicId: cover.publicId });
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "That upload didn't work. Try again.");
     } finally {
@@ -91,7 +115,7 @@ export function MediaField({ value, onChange, storage, errors, disabled }: Props
       <input
         ref={coverRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/avif"
+        accept={POSTER_TYPES.join(",")}
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
@@ -118,7 +142,15 @@ export function MediaField({ value, onChange, storage, errors, disabled }: Props
                   <FilmIcon size={15} /> Change cover
                 </button>
               )}
-              <button type="button" className="chip-button chip-button--quiet" disabled={locked} onClick={() => onChange(null)}>
+              <button
+                type="button"
+                className="chip-button chip-button--quiet"
+                disabled={locked}
+                onClick={() => {
+                  letGo(value.publicId, value.type === "video" ? value.posterPublicId : undefined);
+                  onChange(null);
+                }}
+              >
                 <CloseIcon size={15} /> Remove
               </button>
             </span>
@@ -148,7 +180,9 @@ export function MediaField({ value, onChange, storage, errors, disabled }: Props
             <UploadIcon size={26} />
           </span>
           <strong>Drop a picture or a short video here</strong>
-          <span>or click to choose one · JPG, PNG, WebP, GIF, MP4 or WebM, up to {MAX_UPLOAD_MB} MB</span>
+          <span>
+            or click to choose one · JPG, PNG, WebP, GIF, MP4 or WebM · pictures up to {megabytes(limits.image)}, videos up to {megabytes(limits.video)}
+          </span>
         </button>
       )}
 

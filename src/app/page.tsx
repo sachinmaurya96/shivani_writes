@@ -16,6 +16,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
+// refreshed the moment a project changes in the dashboard; hourly as a safety net
+export const revalidate = 3600;
+
 export default async function Home() {
   const [featured, projects] = await Promise.all([getFeaturedProject(), getProjects()]);
   const more = projects.filter((p) => p.slug !== featured?.slug).slice(0, 6);

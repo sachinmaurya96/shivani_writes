@@ -1,64 +1,81 @@
-import { randomBytes } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { isSignedIn } from "@/lib/auth";
-import { canSave, storage } from "@/lib/content";
-import { MAX_UPLOAD_MB, MEDIA_TYPES, slugify } from "@/lib/project-draft";
+import { FOLDERS, uploadTicket } from "@/lib/cloudinary";
+import { removeUnusedUploads, reserveUpload, type Purpose } from "@/lib/media-store";
+import { IMAGE_TYPES, POSTER_TYPES, VIDEO_TYPES } from "@/lib/project-draft";
+import { isSameOrigin } from "@/lib/request";
+import { uploadLimits } from "@/lib/uploads";
 
-const EXTENSIONS: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/avif": "avif",
-  "image/gif": "gif",
-  "video/mp4": "mp4",
-  "video/webm": "webm",
-};
-const MAX_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
-const fail = (error: string, status: number) => Response.json({ error }, { status });
+/** Big videos go up in pieces of this size (Cloudinary's chunked upload), which survives flaky connections better. */
+const CHUNK_BYTES = 20 * 1024 * 1024;
+
+const fail = (error: string, status: number) => Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
+
+/** Signed in, and asked from a page on this site. */
+async function refused(request: Request) {
+  if (!isSameOrigin(request.headers)) return fail("Uploads only work from the dashboard.", 403);
+  if (!(await isSignedIn())) return fail("You were signed out. Sign in again to upload.", 401);
+  return null;
+}
+
+async function body(request: Request) {
+  if (!request.headers.get("content-type")?.startsWith("application/json")) return null;
+  const text = await request.text();
+  if (text.length > 2000) return null;
+  try {
+    const data: unknown = JSON.parse(text);
+    return data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
- * Uploads from the project editor.
- * - With Vercel Blob, the browser sends the file straight to the store; this
- *   only hands out a short-lived permission to do so, after checking the session.
- * - Without it, the file comes here and is saved in public/uploads/.
+ * Permission for one upload, straight from the browser to Cloudinary: the file
+ * itself never passes through here. Checks the session, the kind of file and
+ * its size, records the upload, and signs its exact destination.
  */
 export async function POST(request: Request) {
-  if (!(await isSignedIn())) return fail("You were signed out. Sign in again to upload.", 401);
+  const no = await refused(request);
+  if (no) return no;
+  const data = await body(request);
+  const purpose = data?.purpose as Purpose;
+  const type = typeof data?.type === "string" ? data.type : "";
+  const bytes = typeof data?.bytes === "number" ? data.bytes : NaN;
+  if (purpose !== "media" && purpose !== "poster") return fail("That upload request didn't make sense. Reload the page and try again.", 400);
 
-  if (storage() === "blob") {
-    try {
-      const body = (await request.json()) as HandleUploadBody;
-      const result = await handleUpload({
-        body,
-        request,
-        onBeforeGenerateToken: async (pathname) => {
-          if (!pathname.startsWith("projects/")) throw new Error("Uploads go in the projects folder.");
-          return {
-            allowedContentTypes: MEDIA_TYPES,
-            maximumSizeInBytes: MAX_BYTES,
-            addRandomSuffix: true,
-            cacheControlMaxAge: 60 * 60 * 24 * 365,
-          };
-        },
-      });
-      return Response.json(result);
-    } catch (error) {
-      return fail(error instanceof Error ? error.message : "The upload couldn't start.", 400);
-    }
+  const allowed = purpose === "poster" ? POSTER_TYPES : [...IMAGE_TYPES, ...VIDEO_TYPES];
+  if (!allowed.includes(type)) {
+    return fail(purpose === "poster" ? "Use a JPG, PNG, WebP or AVIF picture for the cover." : "Use a JPG, PNG, WebP, AVIF or GIF picture, or an MP4 or WebM video.", 415);
   }
+  const resourceType = VIDEO_TYPES.includes(type) ? "video" : "image";
+  const limits = await uploadLimits();
+  const max = resourceType === "video" ? limits.video : limits.image;
+  if (!Number.isInteger(bytes) || bytes <= 0) return fail("That file looks empty. Try another one.", 400);
+  if (bytes > max) return fail(`That file is over ${Math.floor(max / 1048576)} MB, the most your Cloudinary plan takes for a ${resourceType === "video" ? "video" : "picture"}.`, 413);
 
-  if (!canSave()) return fail("This copy of the site can't save files. Connect Vercel Blob to upload here.", 503);
-  const file = (await request.formData()).get("file");
-  if (!(file instanceof File)) return fail("No file arrived. Try again.", 400);
-  const extension = EXTENSIONS[file.type];
-  if (!extension) return fail("Use a JPG, PNG, WebP, AVIF or GIF image, or an MP4 or WebM video.", 415);
-  if (file.size > MAX_BYTES) return fail(`That file is over ${MAX_UPLOAD_MB} MB. Try a shorter or smaller one.`, 413);
+  try {
+    const publicId = await reserveUpload(resourceType, purpose);
+    if (!publicId) return fail("There are too many unfinished uploads. Save or remove some, then try again.", 429);
+    return Response.json({ ...uploadTicket(resourceType, publicId), publicId, chunkBytes: CHUNK_BYTES }, { headers: { "Cache-Control": "no-store" } });
+  } catch (problem) {
+    console.error("An upload couldn't start.", problem instanceof Error ? problem.message : problem);
+    return fail("The upload couldn't start. Wait a moment and try again.", 503);
+  }
+}
 
-  const name = `${slugify(file.name.replace(/\.[^.]+$/, "")) || "upload"}-${randomBytes(4).toString("hex")}.${extension}`;
-  const folder = path.join(process.cwd(), "public", "uploads");
-  await mkdir(folder, { recursive: true });
-  await writeFile(path.join(folder, name), Buffer.from(await file.arrayBuffer()));
-  return Response.json({ url: `/uploads/${name}` });
+/** The editor dropping an upload it no longer wants. It's deleted only if no project uses it. */
+export async function DELETE(request: Request) {
+  const no = await refused(request);
+  if (no) return no;
+  const publicId = (await body(request))?.publicId;
+  if (typeof publicId !== "string" || !publicId.startsWith(`${FOLDERS.projects}/`) || !/^[a-z0-9/_-]{1,255}$/i.test(publicId)) {
+    return fail("That isn't one of your uploads.", 400);
+  }
+  try {
+    await removeUnusedUploads([publicId]);
+  } catch (problem) {
+    // left for the clean-up to retry
+    console.error("A dropped upload couldn't be deleted yet.", problem instanceof Error ? problem.message : problem);
+  }
+  return new Response(null, { status: 204 });
 }

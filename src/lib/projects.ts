@@ -1,9 +1,9 @@
 import type { Project } from "./types";
 
 /**
- * SAMPLE CONTENT: the projects that make up this site, so the pages have
- * something real to show until you save your own in the dashboard (/dashboard).
- * The first save copies them into your content, where you can edit or delete them.
+ * SAMPLE CONTENT: the starter projects that came with the site. They live in
+ * Supabase once imported (`npm run import:projects -- --starter`, which only
+ * fills an empty table); after that, edit or delete them in the dashboard.
  */
 
 /** Replace with the GitHub repository these were built in. */

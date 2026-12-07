@@ -16,6 +16,10 @@ import type { Project } from "@/lib/types";
 type Props = { params: Promise<{ slug: string }> };
 
 const coverOf = (p: Project) => (p.media.type === "video" ? p.media.poster : p.media.src);
+const videoType = (src: string) => (src.toLowerCase().split("?")[0].endsWith(".webm") ? "video/webm" : "video/mp4");
+
+// refreshed the moment a project changes in the dashboard; hourly as a safety net
+export const revalidate = 3600;
 
 export async function generateStaticParams() {
   const projects = await getProjects();
@@ -45,7 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       tags: project.tags,
       images: [image],
       // unlike images, video URLs aren't resolved against metadataBase
-      videos: media.type === "video" ? [{ url: absoluteUrl(media.src), width: media.width, height: media.height, type: "video/mp4" }] : undefined,
+      videos: media.type === "video" ? [{ url: absoluteUrl(media.src), width: media.width, height: media.height, type: videoType(media.src) }] : undefined,
     },
     twitter: { card: "summary_large_image", title: project.title, description: project.summary, images: [image.url] },
   };

@@ -3384,6 +3384,23 @@ main,
   margin-top: 28px;
   text-align: center;
 }
+.wall__note {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: clamp(30px, 5vw, 48px) 24px;
+  border-radius: var(--r-lg);
+  text-align: center;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.wall__problem {
+  margin-top: 18px;
+  text-align: center;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--accent-deep);
+}
 
 /* "pin it to the wall?" */
 .share {
@@ -3438,6 +3455,14 @@ main,
   margin: -6px 0 14px;
   font-size: var(--t-sm);
   color: var(--accent-deep);
+}
+/* only bots fill this in: it's kept off screen, away from people and screen readers */
+.share__trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 .share__actions {
   display: flex;
@@ -4257,6 +4282,99 @@ html:has(.studio) {
 }
 .studio-empty p {
   color: var(--ink-soft);
+}
+
+/* the memory wall's review queue */
+.studio-bar__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: #fff;
+  background: var(--accent);
+}
+.studio-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.studio-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: background 0.2s, color 0.2s;
+}
+.studio-tab:hover {
+  color: var(--ink);
+  background: #fff;
+}
+.studio-tab[aria-current="page"] {
+  color: #fff;
+  border-color: transparent;
+  background: var(--accent);
+}
+.studio-tab__count {
+  font-size: var(--t-xs);
+  font-weight: 700;
+  opacity: 0.8;
+}
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 18px;
+}
+.review {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 26px;
+}
+.review__print {
+  width: min(100%, 230px);
+  justify-self: center;
+}
+.review__body {
+  display: grid;
+  gap: 6px;
+}
+.review__words {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.review__name {
+  font-family: var(--script);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--accent-deep);
+}
+.review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip-button--go:hover:not(:disabled) {
+  color: #fff;
+  border-color: #2f6b3a;
+  background: #2f6b3a;
 }
 
 /* signing in */

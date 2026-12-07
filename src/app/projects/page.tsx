@@ -5,6 +5,8 @@ import { getProjects } from "@/lib/content";
 import { absoluteUrl } from "@/lib/format";
 import { site } from "@/lib/site";
 
+export const revalidate = 3600;
+
 const description = `Projects ${site.name} has built with AI: living scenes, playful tools and interactive experiments, each with a live demo, its code and the prompt that made it.`;
 
 export async function generateMetadata(): Promise<Metadata> {

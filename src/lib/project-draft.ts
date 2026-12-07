@@ -30,8 +30,11 @@ export const LIMITS = { title: 90, summary: 240, tags: 10, tag: 32, prompt: 8000
 /** What reads best in search results and link previews */
 export const SEO = { title: 60, summaryMin: 70, summaryMax: 160 };
 
-export const MEDIA_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif", "video/mp4", "video/webm"];
-export const MAX_UPLOAD_MB = 100;
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
+export const VIDEO_TYPES = ["video/mp4", "video/webm"];
+export const MEDIA_TYPES = [...IMAGE_TYPES, ...VIDEO_TYPES];
+/** A video's cover is a still picture */
+export const POSTER_TYPES = IMAGE_TYPES.filter((type) => type !== "image/gif");
 
 export function slugify(text: string) {
   return text
@@ -64,14 +67,20 @@ export function draftFrom(project?: Project): ProjectDraft {
 
 const str = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
 const size = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? Math.round(value) : 0);
+const id = (value: unknown) => (typeof value === "string" && /^[a-z0-9/_-]{1,255}$/i.test(value) ? { publicId: value } : {});
 
 /** Rebuilds a draft from whatever arrived over the network, keeping only the right types. */
 export function readDraft(input: unknown): ProjectDraft {
   const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
   const m = (o.media && typeof o.media === "object" ? o.media : {}) as Record<string, unknown>;
-  const base = { src: str(m.src, 2000), alt: str(m.alt, 500), width: size(m.width), height: size(m.height) };
+  const base = { src: str(m.src, 2000), alt: str(m.alt, 500), width: size(m.width), height: size(m.height), ...id(m.publicId) };
+  const poster = id(m.posterPublicId);
   const media: ProjectMedia | null =
-    m.type === "video" ? { type: "video", ...base, poster: str(m.poster, 2000) } : m.type === "image" ? { type: "image", ...base } : null;
+    m.type === "video"
+      ? { type: "video", ...base, poster: str(m.poster, 2000), ...(poster.publicId && { posterPublicId: poster.publicId }) }
+      : m.type === "image"
+        ? { type: "image", ...base }
+        : null;
   return {
     title: str(o.title, 500),
     slug: str(o.slug, 200),
@@ -97,15 +106,24 @@ const isWebUrl = (url: string) => {
 };
 const isPath = (url: string) => url.startsWith("/") && !url.startsWith("//");
 
-/** Uploads land in public/ or in Vercel Blob; nothing else can be shown as project media. */
+/** Project media is either uploaded to Cloudinary or ships with the site in public/. The server checks uploads properly. */
 export function isMediaUrl(url: string) {
   if (isPath(url)) return true;
   try {
     const { protocol, hostname } = new URL(url);
-    return protocol === "https:" && hostname.endsWith(".public.blob.vercel-storage.com");
+    return protocol === "https:" && hostname === "res.cloudinary.com";
   } catch {
     return false;
   }
+}
+
+/** "2026-11-20" and a day that exists (Date.parse would turn 31 February into 3 March). */
+export function isCalendarDate(text: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return false;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return year >= 1970 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -141,7 +159,7 @@ export function checkDraft(draft: ProjectDraft, taken: string[]): Checked {
     const alt = tidy(m.alt);
     if (!alt) errors.alt = "Describe what it shows, for screen readers and search engines.";
     if (m.type === "video" && !(m.poster && isMediaUrl(m.poster))) errors.poster = "Add a cover image for the video.";
-    media = m.type === "video" ? { ...m, alt } : { type: "image", src: m.src, alt, width: m.width, height: m.height };
+    media = m.type === "video" ? { ...m, alt } : { type: "image", src: m.src, alt, width: m.width, height: m.height, ...(m.publicId && { publicId: m.publicId }) };
   }
 
   const demoUrl = draft.demoUrl.trim();
@@ -154,7 +172,7 @@ export function checkDraft(draft: ProjectDraft, taken: string[]): Checked {
   if (tags.length > LIMITS.tags) errors.tags = `Use up to ${LIMITS.tags} tags.`;
   else if (tags.some((t) => t.length > LIMITS.tag)) errors.tags = `Keep each tag under ${LIMITS.tag} characters.`;
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date) || Number.isNaN(Date.parse(draft.date))) errors.date = "Pick the date it was made.";
+  if (!isCalendarDate(draft.date)) errors.date = "Pick the date it was made.";
 
   const prompt = draft.prompt.trim();
   if (prompt.length > LIMITS.prompt) errors.prompt = `Keep the prompt under ${LIMITS.prompt} characters.`;

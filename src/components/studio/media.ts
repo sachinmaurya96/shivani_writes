@@ -1,4 +1,3 @@
-import type { Storage } from "@/lib/content";
 import { slugify } from "@/lib/project-draft";
 
 /** Longest side of an uploaded picture; bigger ones are scaled down before upload. */
@@ -74,37 +73,91 @@ export async function videoCover(file: File) {
   }
 }
 
-/** Uploads a file and returns its address: straight to Vercel Blob when connected, or into public/uploads/. */
-export async function uploadFile(file: File, storage: Storage, onProgress: (percent: number) => void): Promise<string> {
-  if (storage === "blob") {
-    const { upload } = await import("@vercel/blob/client");
-    try {
-      const blob = await upload(`projects/${file.name}`, file, {
-        access: "public",
-        handleUploadUrl: "/api/dashboard/upload",
-        multipart: file.size > 8 * 1024 * 1024,
-        onUploadProgress: ({ percentage }) => onProgress(percentage),
-      });
-      return blob.url;
-    } catch (error) {
-      throw new Error(`The upload didn't finish. ${error instanceof Error ? error.message : ""}`.trim());
-    }
+export type UploadPurpose = "media" | "poster";
+
+/** A file now in Cloudinary. The server checks it again before a project can use it. */
+export interface Uploaded {
+  publicId: string;
+  src: string;
+  width: number;
+  height: number;
+}
+
+interface Ticket {
+  url: string;
+  fields: Record<string, string | number>;
+  publicId: string;
+  chunkBytes: number;
+}
+
+async function askToUpload(file: File, purpose: UploadPurpose): Promise<Ticket> {
+  let res: Response;
+  try {
+    res = await fetch("/api/dashboard/upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ purpose, type: file.type, bytes: file.size }),
+    });
+  } catch {
+    throw new Error("The upload couldn't start. Check your connection and try again.");
   }
-  return new Promise((resolve, reject) => {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? "The upload couldn't start. Try again.");
+  return data as Ticket;
+}
+
+/** One request to Cloudinary: the whole file, or one piece of a big one. `onSent` gets how much of it has gone, 0 to 1. */
+function send(ticket: Ticket, part: Blob, headers: Record<string, string>, onSent: (share: number) => void) {
+  return new Promise<Record<string, unknown>>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/dashboard/upload");
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress((e.loaded / e.total) * 100);
+    xhr.open("POST", ticket.url);
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    // the request is a little bigger than the file (the signed fields), so measure against its own total
+    xhr.upload.onprogress = (e) => e.lengthComputable && onSent(e.loaded / e.total);
     xhr.onload = () => {
-      let data: { url?: string; error?: string } = {};
+      let data: { error?: { message?: string } } & Record<string, unknown> = {};
       try {
         data = JSON.parse(xhr.responseText);
       } catch {}
-      if (xhr.status < 300 && data.url) resolve(data.url);
-      else reject(new Error(data.error ?? "The upload didn't finish. Try again."));
+      if (xhr.status < 300) resolve(data);
+      else reject(new Error(data.error?.message ? `Cloudinary didn't take the file: ${data.error.message}` : "The upload didn't finish. Try again."));
     };
     xhr.onerror = () => reject(new Error("The upload was interrupted. Check your connection and try again."));
     const form = new FormData();
-    form.append("file", file);
+    for (const [name, value] of Object.entries(ticket.fields)) form.append(name, String(value));
+    form.append("file", part, "upload");
     xhr.send(form);
   });
+}
+
+/**
+ * Uploads a file straight to Cloudinary, with permission (a signature) from the
+ * server first. Big videos go in pieces, so a hiccup doesn't lose the whole file.
+ */
+export async function uploadFile(file: File, purpose: UploadPurpose, onProgress: (percent: number) => void): Promise<Uploaded> {
+  const ticket = await askToUpload(file, purpose);
+  let result: Record<string, unknown> = {};
+  if (file.size <= ticket.chunkBytes) {
+    result = await send(ticket, file, {}, (share) => onProgress(share * 100));
+  } else {
+    const uploadId = `${ticket.publicId.split("/").pop()}-${Date.now()}`;
+    for (let start = 0; start < file.size; start += ticket.chunkBytes) {
+      const end = Math.min(start + ticket.chunkBytes, file.size);
+      result = await send(ticket, file.slice(start, end), { "X-Unique-Upload-Id": uploadId, "Content-Range": `bytes ${start}-${end - 1}/${file.size}` }, (share) =>
+        onProgress(((start + share * (end - start)) / file.size) * 100)
+      );
+    }
+  }
+  if (result.public_id !== ticket.publicId || typeof result.secure_url !== "string") throw new Error("The upload didn't finish. Try again.");
+  return { publicId: ticket.publicId, src: result.secure_url, width: Number(result.width) || 0, height: Number(result.height) || 0 };
+}
+
+/** Lets go of an upload the editor no longer needs. The server deletes it only if no project uses it. */
+export function dropUpload(publicId: string) {
+  fetch("/api/dashboard/upload", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ publicId }),
+    keepalive: true,
+  }).catch(() => {});
 }

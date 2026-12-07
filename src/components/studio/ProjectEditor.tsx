@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { saveProject } from "@/app/dashboard/actions";
-import type { Storage } from "@/lib/content";
 import { checkDraft, LIMITS, SEO, slugify, type DraftErrors, type DraftField, type ProjectDraft } from "@/lib/project-draft";
+import type { UploadLimits } from "@/lib/types";
 import { ArrowIcon, ExternalIcon, PinIcon } from "../Icons";
 import { MediaField } from "./MediaField";
 import { StoryEditor } from "./StoryEditor";
@@ -19,8 +19,8 @@ interface Props {
   taken: string[];
   /** Tags from other projects, offered as suggestions */
   tags: string[];
-  storage: Storage;
-  canSave: boolean;
+  /** The largest picture and video the Cloudinary account takes */
+  limits: UploadLimits;
   siteName: string;
   siteHost: string;
 }
@@ -61,7 +61,7 @@ function Count({ length, best, min = 0 }: { length: number; best: number; min?: 
   );
 }
 
-export function ProjectEditor({ initial, originalSlug, taken, tags, storage, canSave, siteName, siteHost }: Props) {
+export function ProjectEditor({ initial, originalSlug, taken, tags, limits, siteName, siteHost }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
   const [slugEdited, setSlugEdited] = useState(Boolean(originalSlug));
@@ -148,7 +148,7 @@ export function ProjectEditor({ initial, originalSlug, taken, tags, storage, can
   const isLive = Boolean(originalSlug) && !initial.draft;
   const status = !originalSlug ? "Not saved yet" : initial.draft ? "A draft, only you can see it" : "Live on your site";
   const cover = draft.media && (draft.media.type === "video" ? draft.media.poster : draft.media.src);
-  const locked = pending || !canSave;
+  const locked = pending;
   const notice = message && !(message.fromCheck && !Object.keys(errors).length) ? message.text : "";
 
   return (
@@ -231,8 +231,8 @@ export function ProjectEditor({ initial, originalSlug, taken, tags, storage, can
               <MediaField
                 value={draft.media}
                 onChange={(media) => set("media", media)}
-                storage={storage}
-                disabled={!canSave}
+                limits={limits}
+                disabled={pending}
                 errors={{ media: errors.media, alt: errors.alt, poster: errors.poster }}
               />
             </div>

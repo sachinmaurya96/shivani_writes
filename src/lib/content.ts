@@ -1,107 +1,85 @@
 import "server-only";
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { del, list, put } from "@vercel/blob";
+import { unstable_cache } from "next/cache";
 import { cache } from "react";
-import { sampleProjects } from "./projects";
-import type { Project } from "./types";
+import { requireAdmin } from "./auth";
+import { db, StoreError } from "./db";
+import { toRecord } from "./project-record";
+import type { Project, ProjectMedia, StoryDoc } from "./types";
 
 /**
- * Where the dashboard keeps your projects.
- *
- * - With Vercel Blob connected (BLOB_READ_WRITE_TOKEN is set), each save is a
- *   new JSON file in the store, so the live site changes without a deploy.
- * - Without it, projects go to content/projects.json and uploads to
- *   public/uploads/, ready to commit and deploy.
- *
- * Until the first save, the sample projects in src/lib/projects.ts stand in.
+ * Projects, kept in Supabase. Public pages get published projects only, through
+ * a cache that the dashboard refreshes whenever something changes. The dashboard
+ * gets everything, drafts included, and each of its functions checks the session.
  */
-export type Storage = "blob" | "files";
+export const PROJECTS_TAG = "projects";
 
-export const storage = (): Storage => (process.env.BLOB_READ_WRITE_TOKEN ? "blob" : "files");
+const COLUMNS =
+  "slug,title,summary,description,story,media_type,media_src,media_public_id,media_alt,media_width,media_height,poster_src,poster_public_id,demo_url,github_url,tags,made_on,prompt,status,featured";
 
-/** On Vercel the disk is read-only, so without Blob the dashboard can look but not save. */
-export const canSave = () => storage() === "blob" || !process.env.VERCEL;
-
-const FILE = path.join(process.cwd(), "content", "projects.json");
-/** Every save gets a new, unguessable name; the newest wins and a few older ones stay as history. */
-const PREFIX = "cms/projects-";
-const HISTORY = 10;
-
-export const byNewest = (a: Project, b: Project) => +new Date(b.date) - +new Date(a.date);
-const newestFirst = <T extends { pathname: string }>(blobs: T[]) => [...blobs].sort((a, b) => b.pathname.localeCompare(a.pathname));
-
-async function readFromFile(): Promise<Project[] | null> {
-  try {
-    return JSON.parse(await readFile(FILE, "utf8")) as Project[];
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
-  }
+interface ProjectRow {
+  slug: string;
+  title: string;
+  summary: string;
+  description: string[];
+  story: StoryDoc | null;
+  media_type: "image" | "video";
+  media_src: string;
+  media_public_id: string | null;
+  media_alt: string;
+  media_width: number;
+  media_height: number;
+  poster_src: string | null;
+  poster_public_id: string | null;
+  demo_url: string | null;
+  github_url: string | null;
+  tags: string[];
+  made_on: string;
+  prompt: string | null;
+  status: "draft" | "published";
+  featured: boolean;
 }
 
-async function readFromBlob(): Promise<Project[] | null> {
-  const [newest] = newestFirst((await list({ prefix: PREFIX })).blobs);
-  if (!newest) return null;
-  // the address changes with every save, so a cached copy is never stale
-  const res = await fetch(newest.url, { cache: "force-cache" });
-  if (!res.ok) throw new Error(`Couldn't read your saved projects (${res.status}).`);
-  return (await res.json()) as Project[];
+function toProject(row: ProjectRow): Project {
+  const picture = { src: row.media_src, alt: row.media_alt, width: row.media_width, height: row.media_height, ...(row.media_public_id && { publicId: row.media_public_id }) };
+  const media: ProjectMedia =
+    row.media_type === "video"
+      ? { type: "video", ...picture, poster: row.poster_src ?? "", ...(row.poster_public_id && { posterPublicId: row.poster_public_id }) }
+      : { type: "image", ...picture };
+  return {
+    slug: row.slug,
+    title: row.title,
+    summary: row.summary,
+    description: row.description,
+    ...(row.story && { story: row.story }),
+    media,
+    ...(row.demo_url && { demoUrl: row.demo_url }),
+    ...(row.github_url && { githubUrl: row.github_url }),
+    tags: row.tags,
+    date: row.made_on,
+    ...(row.featured && { featured: true }),
+    ...(row.prompt && { prompt: row.prompt }),
+    ...(row.status === "draft" && { draft: true }),
+  };
 }
 
-/** Every project, drafts included, newest first. */
-export const loadProjects = cache(async (): Promise<Project[]> => {
-  // a store with nothing in it yet starts from the deployed file, then the samples
-  const saved = (storage() === "blob" ? await readFromBlob() : null) ?? (await readFromFile());
-  return [...(saved ?? sampleProjects)].sort(byNewest);
+async function selectProjects(which: "published" | "all") {
+  let query = db().from("projects").select(COLUMNS);
+  if (which === "published") query = query.eq("status", "published");
+  const { data, error } = await query.order("made_on", { ascending: false }).order("created_at", { ascending: false });
+  if (error) throw new StoreError("Loading projects", error);
+  return (data as ProjectRow[]).map(toProject);
+}
+
+// only ever published projects, so nothing in this cache can expose a draft
+const publishedProjects = unstable_cache(() => selectProjects("published"), ["published-projects", "v1"], {
+  tags: [PROJECTS_TAG],
+  revalidate: 3600,
 });
 
-export async function saveProjects(projects: Project[]) {
-  const body = JSON.stringify([...projects].sort(byNewest), null, 2);
-  if (storage() === "blob") {
-    await put(`${PREFIX}${Date.now()}.json`, body, {
-      access: "public",
-      addRandomSuffix: true,
-      contentType: "application/json",
-      cacheControlMaxAge: 60 * 60 * 24 * 365,
-    });
-    const old = newestFirst((await list({ prefix: PREFIX })).blobs).slice(HISTORY);
-    if (old.length) await del(old.map((b) => b.url));
-    return;
-  }
-  if (!canSave()) throw new Error("This copy of the site can't save. Connect Vercel Blob to edit it here.");
-  await mkdir(path.dirname(FILE), { recursive: true });
-  // write then rename, so a crash mid-save never leaves half a file
-  const temp = `${FILE}.${process.pid}.tmp`;
-  await writeFile(temp, `${body}\n`);
-  await rename(temp, FILE);
-}
+/* What the public pages see. */
 
-const mediaOf = (p: Project) => (p.media.type === "video" ? [p.media.src, p.media.poster] : [p.media.src]);
-
-/** Deletes files the dashboard uploaded that no project uses any more. Never touches anything else. */
-export async function removeUnusedMedia(before: Project[], after: Project[]) {
-  const used = new Set(after.flatMap(mediaOf));
-  const unused = [...new Set(before.flatMap(mediaOf))].filter((url) => !used.has(url));
-  const blobs = unused.filter((url) => url.includes(".public.blob.vercel-storage.com/projects/"));
-  if (blobs.length && storage() === "blob") await del(blobs).catch(() => {});
-  for (const url of unused.filter((u) => /^\/uploads\/[\w.-]+$/.test(u))) {
-    await unlink(path.join(process.cwd(), "public", url)).catch(() => {});
-  }
-}
-
-/** Tags already in use, most used first, to suggest in the editor. */
-export function tagsInUse(projects: Project[]) {
-  const uses = new Map<string, number>();
-  for (const t of projects.flatMap((p) => p.tags)) uses.set(t, (uses.get(t) ?? 0) + 1);
-  return [...uses].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t);
-}
-
-/* What the public pages see: published projects only. */
-
-export async function getProjects(): Promise<Project[]> {
-  return (await loadProjects()).filter((p) => !p.draft);
-}
+/** Published projects, newest first. */
+export const getProjects = cache(() => publishedProjects());
 
 export async function getProject(slug: string): Promise<Project | null> {
   return (await getProjects()).find((p) => p.slug === slug) ?? null;
@@ -111,4 +89,74 @@ export async function getProject(slug: string): Promise<Project | null> {
 export async function getFeaturedProject(): Promise<Project | null> {
   const projects = await getProjects();
   return projects.find((p) => p.featured) ?? projects[0] ?? null;
+}
+
+/* The dashboard's own. */
+
+/** Every project, drafts included, newest first. */
+export async function loadProjects() {
+  await requireAdmin();
+  return selectProjects("all");
+}
+
+export async function loadProject(slug: string) {
+  await requireAdmin();
+  const { data, error } = await db().from("projects").select(COLUMNS).eq("slug", slug).maybeSingle();
+  if (error) throw new StoreError("Loading a project", error);
+  return data ? toProject(data as ProjectRow) : null;
+}
+
+/** Links already used by projects other than `except`. */
+export async function takenSlugs(except: string | null) {
+  await requireAdmin();
+  const { data, error } = await db().from("projects").select("slug");
+  if (error) throw new StoreError("Loading project links", error);
+  return (data as { slug: string }[]).map((r) => r.slug).filter((s) => s !== except);
+}
+
+export type SaveFailure = "slug-taken" | "media-unavailable" | "not-found";
+
+/** Creates or updates a project in one transaction (see save_project). Returns its slug, or why it couldn't. */
+export async function saveProjectRecord(project: Project, originalSlug: string | null): Promise<{ slug: string } | { failure: SaveFailure }> {
+  await requireAdmin();
+  const { data, error } = await db().rpc("save_project", { p_original_slug: originalSlug, p_project: toRecord(project) });
+  if (!error) return { slug: data as string };
+  if (error.code === "23505" && /projects_slug_key/.test(`${error.message} ${error.details}`)) return { failure: "slug-taken" };
+  if (error.message === "media_unavailable") return { failure: "media-unavailable" };
+  if (error.message === "project_not_found") return { failure: "not-found" };
+  throw new StoreError("Saving a project", error);
+}
+
+/** Deletes a project and returns it as it was (to tidy away its uploads), or null if it wasn't there. */
+export async function deleteProjectRecord(slug: string) {
+  await requireAdmin();
+  const { data, error } = await db().from("projects").delete().eq("slug", slug).select(COLUMNS);
+  if (error) throw new StoreError("Deleting a project", error);
+  const [row] = data as ProjectRow[];
+  return row ? toProject(row) : null;
+}
+
+/** Pins a published project to the home page (unpinning the rest), or unpins it. */
+export async function setFeatured(slug: string, featured: boolean) {
+  await requireAdmin();
+  const { data, error } = await db().rpc("set_project_featured", { p_slug: slug, p_featured: featured });
+  if (error) throw new StoreError("Pinning a project", error);
+  return data === true;
+}
+
+/** Moves a project between the live site and drafts. */
+export async function setPublished(slug: string, published: boolean) {
+  await requireAdmin();
+  const { error } = await db()
+    .from("projects")
+    .update({ status: published ? "published" : "draft" })
+    .eq("slug", slug);
+  if (error) throw new StoreError("Publishing a project", error);
+}
+
+/** Tags already in use, most used first, to suggest in the editor. */
+export function tagsInUse(projects: Project[]) {
+  const uses = new Map<string, number>();
+  for (const t of projects.flatMap((p) => p.tags)) uses.set(t, (uses.get(t) ?? 0) + 1);
+  return [...uses].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t);
 }

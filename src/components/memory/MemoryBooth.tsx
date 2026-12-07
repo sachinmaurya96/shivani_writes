@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { WallMemory } from "@/lib/types";
+import type { WallPage } from "@/lib/types";
 import { elementNdc, scatterPetals } from "../garden/bus";
 import { CameraIcon, CloseIcon, DownloadIcon, PinIcon, RestartIcon, TimerIcon, UploadIcon } from "../Icons";
 import { useSeason } from "../SeasonProvider";
@@ -19,12 +19,12 @@ interface Pinned extends Memory {
   y: number;
   rot: number;
   z: number;
-  /** Already pinned to the memory wall */
+  /** Sent to the memory wall, waiting for approval */
   shared?: boolean;
 }
 
 const LENS_NOTES: Record<Lens, string> = {
-  closed: "Open the camera to begin. Nothing leaves this device unless you pin it to the wall.",
+  closed: "Open the camera to begin. Nothing leaves this device unless you send it to the memory wall.",
   opening: "Waiting for the camera…",
   open: "Smile, then press the shutter.",
   blocked: "The camera is blocked. Allow it in your browser's site settings, or choose a photo instead.",
@@ -45,10 +45,6 @@ const SPOTS = [
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`).replace(/[^a-z0-9]/gi, "");
-
-/** Memories pinned from this device, kept until there's a backend to hold them. */
-const WALL_KEY = "garden-memory-wall-v1";
-const hasBackend = !!process.env.NEXT_PUBLIC_API_URL;
 
 interface PrintProps {
   memory: Pinned;
@@ -148,14 +144,14 @@ function Print({ memory, draggable, flyFrom, onWords, onRaise, onPlace, onRemove
       </div>
       <button type="button" className="print__share" onClick={() => onShare(memory.id)} disabled={memory.shared}>
         <PinIcon size={15} />
-        {memory.shared ? "On the memory wall" : "Add to the memory wall"}
+        {memory.shared ? "Waiting for approval" : "Add to the memory wall"}
       </button>
     </figure>
   );
 }
 
 /** The camera, its controls, the board where the prints land, and the wall everyone shares. */
-export function MemoryBooth({ wall: initialWall }: { wall: WallMemory[] }) {
+export function MemoryBooth({ wall }: { wall: WallPage | null }) {
   const { season } = useSeason();
   const [lens, setLens] = useState<Lens>("closed");
   const [frame, setFrame] = useState<FrameStyle>("sakura");
@@ -168,9 +164,7 @@ export function MemoryBooth({ wall: initialWall }: { wall: WallMemory[] }) {
   const [note, setNote] = useState("");
   const [draggable, setDraggable] = useState(false);
   const [landing, setLanding] = useState<{ id: string; from: DOMRect } | null>(null);
-  const [wall, setWall] = useState(initialWall);
   const [sharing, setSharing] = useState<Pinned | null>(null);
-  const [freshId, setFreshId] = useState<string | null>(null);
   const [toast, setToast] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -181,37 +175,17 @@ export function MemoryBooth({ wall: initialWall }: { wall: WallMemory[] }) {
   const picked = useRef(false);
   const top = useRef(1);
 
-  // until a backend holds the wall, memories pinned here are kept on this device
-  useEffect(() => {
-    if (hasBackend) return;
-    try {
-      const mine: WallMemory[] = JSON.parse(localStorage.getItem(WALL_KEY) ?? "[]");
-      if (mine.length) setWall((w) => [...mine, ...w.filter((m) => !mine.some((x) => x.id === m.id))]);
-    } catch {
-      // storage unavailable: show the shared wall only
-    }
-  }, []);
-
   useEffect(() => {
     if (!toast) return;
-    const hide = setTimeout(() => setToast(false), 5000);
+    const hide = setTimeout(() => setToast(false), 7000);
     return () => clearTimeout(hide);
   }, [toast]);
 
-  const onShared = (pinned: WallMemory) => {
-    setWall((w) => [pinned, ...w]);
-    setFreshId(pinned.id);
+  // it waits for approval, so it doesn't appear on the wall yet
+  const onShared = () => {
     setBoard((b) => b.map((m) => (m.id === sharing?.id ? { ...m, shared: true } : m)));
     setSharing(null);
     setToast(true);
-    if (!hasBackend) {
-      try {
-        const mine: WallMemory[] = JSON.parse(localStorage.getItem(WALL_KEY) ?? "[]");
-        localStorage.setItem(WALL_KEY, JSON.stringify([pinned, ...mine].slice(0, 8)));
-      } catch {
-        // full or blocked storage: it stays on the wall until the page is reloaded
-      }
-    }
   };
 
   // the frame follows the season until someone picks one
@@ -436,19 +410,13 @@ export function MemoryBooth({ wall: initialWall }: { wall: WallMemory[] }) {
         {flash > 0 && <div key={flash} className="booth__flash" aria-hidden="true" />}
       </div>
 
-      <MemoryWall memories={wall} freshId={freshId} />
+      <MemoryWall initial={wall} />
       <ShareDialog memory={sharing} onClose={() => setSharing(null)} onShared={onShared} />
       {toast && (
         <div className="toast" role="status">
-          <PinIcon size={16} /> Pinned to the memory wall
-          <button
-            type="button"
-            onClick={() => {
-              setToast(false);
-              document.getElementById("memory-wall")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }}
-          >
-            See it
+          <PinIcon size={16} /> Sent! It joins the memory wall once it&apos;s approved.
+          <button type="button" onClick={() => setToast(false)}>
+            OK
           </button>
         </div>
       )}

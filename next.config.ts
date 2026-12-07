@@ -1,14 +1,12 @@
 import type { NextConfig } from "next";
 
+// pictures uploaded from the dashboard live in this Cloudinary account (memory photos are signed and shown without next/image)
+const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: {
-    // pictures uploaded from the dashboard when Vercel Blob is connected
-    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
-  },
-  // projects saved without Blob live in content/; server routes read it at request time
-  outputFileTracingIncludes: {
-    "/**": ["./content/**/*"],
+    remotePatterns: cloud ? [{ protocol: "https", hostname: "res.cloudinary.com", pathname: `/${cloud}/image/upload/**` }] : [],
   },
 };
 
