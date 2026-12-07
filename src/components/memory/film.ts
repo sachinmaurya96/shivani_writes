@@ -152,16 +152,20 @@ export async function renderMemory(m: Memory): Promise<Blob> {
   );
 }
 
-export async function downloadMemory(m: Memory) {
-  const blob = await renderMemory(m);
+/** Hands the browser a file to save. */
+export function saveFile(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `a-beautiful-memory-${new Date(m.takenAt).toISOString().slice(0, 10)}.png`;
+  a.download = name;
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+export async function downloadMemory(m: Memory, name = `a-beautiful-memory-${new Date(m.takenAt).toISOString().slice(0, 10)}.png`) {
+  saveFile(await renderMemory(m), name);
 }
 
 /** Two soft clicks, like a shutter opening and closing. */

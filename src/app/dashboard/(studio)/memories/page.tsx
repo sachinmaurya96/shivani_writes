@@ -3,6 +3,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { CheckIcon, TrashIcon } from "@/components/Icons";
 import { ActionButton } from "@/components/studio/ActionButton";
+import { DownloadAll, DownloadPrint } from "@/components/studio/MemoryDownloads";
 import { ReviewPrint } from "@/components/studio/ReviewPrint";
 import { requireAdmin } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
@@ -50,14 +51,17 @@ export default async function MemoriesPage({ searchParams }: Props) {
         them, here.
       </p>
 
-      <nav className="studio-tabs" aria-label="Memories">
-        {TABS.map((t) => (
-          <Link key={t.id} href={`/dashboard/memories?show=${t.id}`} className="studio-tab" aria-current={t.id === tab.id ? "page" : undefined}>
-            {t.label}
-            <span className="studio-tab__count">{counts[t.id]}</span>
-          </Link>
-        ))}
-      </nav>
+      <div className="review-bar">
+        <nav className="studio-tabs" aria-label="Memories">
+          {TABS.map((t) => (
+            <Link key={t.id} href={`/dashboard/memories?show=${t.id}`} className="studio-tab" aria-current={t.id === tab.id ? "page" : undefined}>
+              {t.label}
+              <span className="studio-tab__count">{counts[t.id]}</span>
+            </Link>
+          ))}
+        </nav>
+        {memories.length > 0 && <DownloadAll memories={memories} tab={tab.label} />}
+      </div>
 
       {memories.length ? (
         <ul className="review-grid">
@@ -89,6 +93,7 @@ export default async function MemoriesPage({ searchParams }: Props) {
                     <ActionButton className="chip-button">Reject</ActionButton>
                   </form>
                 )}
+                <DownloadPrint memory={m} />
                 <form action={removeMemory.bind(null, m.id)}>
                   <ActionButton
                     className="chip-button chip-button--danger"

@@ -4297,11 +4297,32 @@ html:has(.studio) {
   color: #fff;
   background: var(--accent);
 }
+.review-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 18px;
+}
 .studio-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0 0 18px;
+}
+.review-download {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+.review-download .chip-button {
+  min-height: 40px;
+  padding: 0 16px;
+}
+.review-download__problem {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--accent-deep);
 }
 .studio-tab {
   display: inline-flex;
