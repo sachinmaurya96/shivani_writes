@@ -1,3 +1,5 @@
+import { site } from "./site";
+
 export function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-IN", {
     day: "numeric",
@@ -6,6 +8,7 @@ export function formatDate(iso: string) {
   });
 }
 
-export function isValidEmail(email: string) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+/** A path on this site as a full URL, for metadata, structured data and the sitemap. */
+export function absoluteUrl(path: string) {
+  return /^https?:\/\//.test(path) ? path : `${site.url}${path.startsWith("/") ? "" : "/"}${path}`;
 }

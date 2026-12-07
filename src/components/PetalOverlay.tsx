@@ -21,7 +21,8 @@ interface Petal {
   leaf: boolean;
 }
 
-const FIELDS = "input, textarea, select";
+// typing in a box, or working in the dashboard, shouldn't set off petals
+const QUIET = "input, textarea, select, [data-calm]";
 const LEAF_COLORS = ["#d9482b", "#e8742f", "#edb443", "#b8321e"];
 
 /**
@@ -151,7 +152,7 @@ export function PetalOverlay({ ambient }: { ambient: boolean }) {
       raf = requestAnimationFrame(frame);
     };
     const onClick = (e: MouseEvent) => {
-      if ((e.target as Element | null)?.closest(FIELDS)) return;
+      if ((e.target as Element | null)?.closest(QUIET)) return;
       burst(e.clientX, e.clientY, 1);
       wake();
     };

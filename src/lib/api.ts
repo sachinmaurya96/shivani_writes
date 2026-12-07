@@ -1,5 +1,6 @@
 /**
- * The single place the frontend talks to your backend.
+ * Where the memory wall talks to your backend. (Projects don't come through
+ * here: you publish those from the dashboard, see src/lib/content.ts.)
  *
  * Right now every function falls back to sample data / a simulated success,
  * so the site works with no server. When your backend is ready:
@@ -8,12 +9,9 @@
  * Nothing else in the UI needs to change.
  */
 import { sampleMemories } from "./memories";
-import { samplePosts } from "./posts";
-import type { ApiResult, NewMemory, Post, WallMemory } from "./types";
+import type { ApiResult, NewMemory, WallMemory } from "./types";
 
 const API = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
-
-const byNewest = (a: Post, b: Post) => +new Date(b.date) - +new Date(a.date);
 
 async function getJSON<T>(path: string): Promise<T | null> {
   if (!API) return null;
@@ -46,26 +44,6 @@ async function postJSON(path: string, body: unknown): Promise<ApiResult> {
   } catch {
     return { ok: false, error: "Couldn't reach the server. Check your connection and try again." };
   }
-}
-
-export async function getPosts(): Promise<Post[]> {
-  const remote = await getJSON<Post[]>("/posts");
-  return [...(remote ?? samplePosts)].sort(byNewest);
-}
-
-export async function getPost(slug: string): Promise<Post | null> {
-  const remote = await getJSON<Post>(`/posts/${encodeURIComponent(slug)}`);
-  if (remote) return remote;
-  return samplePosts.find((p) => p.slug === slug) ?? null;
-}
-
-export async function getFeaturedPost(): Promise<Post> {
-  const posts = await getPosts();
-  return posts.find((p) => p.featured) ?? posts[0];
-}
-
-export function subscribe(email: string) {
-  return postJSON("/subscribe", { email });
 }
 
 export async function getMemories(): Promise<WallMemory[]> {

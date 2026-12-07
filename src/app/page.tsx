@@ -1,26 +1,52 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { HangingGallery } from "@/components/HangingGallery";
 import { HeroAvatar } from "@/components/HeroAvatar";
 import { HeroTitle } from "@/components/HeroTitle";
 import { ArrowIcon, BlossomIcon, CameraIcon, ChevronDownIcon } from "@/components/Icons";
-import { LetterArt } from "@/components/LetterArt";
-import { PlatformTag, platformName } from "@/components/PostRow";
+import { JsonLd } from "@/components/JsonLd";
+import { ProjectFrame } from "@/components/ProjectFrame";
+import { ProjectLinks } from "@/components/ProjectLinks";
 import { SocialLinks } from "@/components/SocialLinks";
-import { getFeaturedPost, getPosts } from "@/lib/api";
-import { formatDate } from "@/lib/format";
-import { site } from "@/lib/site";
+import { getFeaturedProject, getProjects } from "@/lib/content";
+import { absoluteUrl, formatDate } from "@/lib/format";
+import { site, socials } from "@/lib/site";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 export default async function Home() {
-  const [featured, posts] = await Promise.all([getFeaturedPost(), getPosts()]);
-  const onSite = !!featured.body?.length;
-  const href = onSite ? `/writing/${featured.slug}` : featured.url;
-  const more = posts
-    .filter((p) => p.slug !== featured.slug)
-    .slice(0, 6)
-    .map(({ body, ...p }) => ({ ...p, onSite: !!body?.length }));
+  const [featured, projects] = await Promise.all([getFeaturedProject(), getProjects()]);
+  const more = projects.filter((p) => p.slug !== featured?.slug).slice(0, 6);
 
   return (
     <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Person",
+              "@id": `${site.url}#person`,
+              name: site.name,
+              url: site.url,
+              image: absoluteUrl(site.portrait),
+              description: site.description,
+              sameAs: socials.map((s) => s.url),
+            },
+            {
+              "@type": "WebSite",
+              name: site.name,
+              url: site.url,
+              description: site.description,
+              inLanguage: "en",
+              author: { "@id": `${site.url}#person` },
+            },
+          ],
+        }}
+      />
+
       {/* Hero: the portrait, a hello, and one line about what I do */}
       <section className="hero" aria-labelledby="hero-title">
         <HeroAvatar src={site.portrait} alt={`Portrait of ${site.name}`} />
@@ -42,60 +68,63 @@ export default async function Home() {
             </span>
             <span className="memory-btn__label">Create a beautiful memory</span>
           </Link>
+          <Link href="/relax" className="relax-btn">
+            <span className="relax-btn__record" aria-hidden="true">
+              <span />
+            </span>
+            <span className="relax-btn__label">Give me relaxation</span>
+            <span className="relax-btn__waves" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          </Link>
         </div>
         <SocialLinks />
-        <a href="#latest" className="hero__cue">
-          My latest work
-          <ChevronDownIcon />
-        </a>
+        {featured && (
+          <a href="#latest" className="hero__cue">
+            My latest work
+            <ChevronDownIcon />
+          </a>
+        )}
       </section>
 
-      {/* Pinned: the newest piece */}
-      <section id="latest" className="pinned" aria-labelledby="latest-title">
-        <p className="pinned__ribbon">
-          <span className="pinned__badge" aria-hidden="true">
-            <BlossomIcon size={26} />
-          </span>
-          <span className="pinned__label">My latest work</span>
-        </p>
-        <article className="pinned__panel glass glass--strong">
-          <div className="pinned__body">
-            <ul className="pinned__chips" aria-label="About this piece">
-              <li>
-                <PlatformTag platform={featured.platform} />
-              </li>
-              <li className="pill">
-                <time dateTime={featured.date}>{formatDate(featured.date)}</time>
-              </li>
-              <li className="pill">{featured.readingMinutes} min read</li>
-              {featured.tags.map((tag) => (
-                <li key={tag} className="pill pill--soft">
-                  {tag}
+      {/* Pinned: the project chosen in the dashboard, or the newest */}
+      {featured && (
+        <section id="latest" className="pinned" aria-labelledby="latest-title">
+          <p className="pinned__ribbon">
+            <span className="pinned__badge" aria-hidden="true">
+              <BlossomIcon size={26} />
+            </span>
+            <span className="pinned__label">My latest work</span>
+          </p>
+          <article className="pinned__panel glass glass--strong">
+            <div className="pinned__body">
+              <ul className="pinned__chips" aria-label="About this project">
+                <li className="pill">
+                  <time dateTime={featured.date}>{formatDate(featured.date)}</time>
                 </li>
-              ))}
-            </ul>
-            <h2 id="latest-title" className="pinned__title">
-              {featured.title}
-            </h2>
-            <p className="pinned__excerpt">{featured.excerpt}</p>
-            <div className="hero__actions">
-              {onSite ? (
-                <Link href={href} className="btn btn--primary">
-                  Read the letter
-                </Link>
-              ) : (
-                <a href={href} target="_blank" rel="noopener noreferrer" className="btn btn--primary">
-                  Read on {platformName(featured.platform)}
-                </a>
-              )}
-              <Link href="/writing" className="btn btn--ghost">
-                All writing
+                {featured.tags.slice(0, 3).map((tag) => (
+                  <li key={tag} className="pill pill--soft">
+                    {tag}
+                  </li>
+                ))}
+              </ul>
+              <h2 id="latest-title" className="pinned__title">
+                <Link href={`/projects/${featured.slug}`}>{featured.title}</Link>
+              </h2>
+              <p className="pinned__excerpt">{featured.summary}</p>
+              <ProjectLinks project={featured} />
+              <Link href={`/projects/${featured.slug}`} className="text-link pinned__more">
+                {featured.prompt ? "The story and the prompt" : "The whole story"} <ArrowIcon size={15} />
               </Link>
             </div>
-          </div>
-          <LetterArt post={featured} href={href} external={!onSite} />
-        </article>
-      </section>
+            <div className="pinned__visual">
+              <ProjectFrame project={featured} sizes="(max-width: 900px) 100vw, 560px" />
+            </div>
+          </article>
+        </section>
+      )}
 
       {/* More: everything else, hung up like ema at a shrine */}
       {more.length > 0 && (
@@ -105,12 +134,12 @@ export default async function Home() {
             <h2 id="more-title" className="garden-head__title">
               More of my <em>work</em>
             </h2>
-            <p className="garden-head__lede">Essays, letters and threads, hung up like wishes at a shrine.</p>
+            <p className="garden-head__lede">Things I&apos;ve made with AI, hung up like wishes at a shrine.</p>
           </header>
-          <HangingGallery posts={more} />
+          <HangingGallery projects={more} />
           <div className="gallery-section__more">
-            <Link href="/writing" className="btn btn--ghost">
-              See all writing <ArrowIcon />
+            <Link href="/projects" className="btn btn--ghost">
+              See all projects <ArrowIcon />
             </Link>
           </div>
         </section>

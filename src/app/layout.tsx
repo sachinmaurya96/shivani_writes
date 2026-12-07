@@ -11,17 +11,26 @@ import { SeasonProvider } from "@/components/SeasonProvider";
 import { SideDock } from "@/components/SideDock";
 import { site } from "@/lib/site";
 
+// Each page sets its own canonical URL; one here would mark every page as a copy of the home page.
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: { default: `${site.name}, writer`, template: `%s | ${site.name}` },
+  title: { default: `${site.name} · Projects made with AI`, template: `%s · ${site.name}` },
   description: site.description,
+  applicationName: site.name,
+  keywords: [...site.keywords, site.name],
+  authors: [{ name: site.name, url: site.url }],
+  creator: site.name,
   openGraph: {
-    title: site.name,
-    description: site.description,
     type: "website",
-    images: [site.portrait],
+    siteName: site.name,
+    locale: "en_IN",
+    title: `${site.name} · Projects made with AI`,
+    description: site.description,
+    images: [{ url: site.portrait, width: 1254, height: 1254, alt: `Portrait of ${site.name}` }],
   },
-  twitter: { card: "summary_large_image", creator: "@shivani_writes1" },
+  twitter: { card: "summary_large_image", title: site.name, description: site.description, images: [site.portrait] },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-video-preview": -1 } },
+  formatDetection: { telephone: false, email: false, address: false },
 };
 
 export const viewport: Viewport = {

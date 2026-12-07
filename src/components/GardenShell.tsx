@@ -11,11 +11,12 @@ const Garden = dynamic(() => import("./garden/Garden"), { ssr: false });
 /**
  * The painting behind every page: a still copy in CSS that shows instantly,
  * the living WebGL version fading in over it, a soft veil that deepens on
- * reading pages, and petals that float above the content.
+ * reading pages and in the dashboard, and petals that float above the content.
  */
 export function GardenShell() {
   const pathname = usePathname();
-  const reading = pathname.startsWith("/writing/");
+  // calmer pages: a softer veil and no petals drifting over the words (the relax room turns it to night)
+  const reading = pathname.startsWith("/projects/") || pathname.startsWith("/dashboard") || pathname === "/relax";
 
   useEffect(() => {
     document.documentElement.dataset.reading = String(reading);

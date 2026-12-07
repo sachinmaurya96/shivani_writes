@@ -1,22 +1,47 @@
-import type { SocialKey } from "./site";
+/** A screenshot or a short screen recording of a project. */
+export type ProjectMedia =
+  | { type: "image"; src: string; alt: string; width: number; height: number }
+  | { type: "video"; src: string; poster: string; alt: string; width: number; height: number };
 
-/** The shape every post must have. Your backend should return this. */
-export interface Post {
+/** Inline styling inside the story: bold, italic and links. */
+export type StoryMark = { type: "bold" } | { type: "italic" } | { type: "link"; attrs: { href: string } };
+export type StoryInline = { type: "text"; text: string; marks?: StoryMark[] } | { type: "hardBreak" };
+export type StoryListItem = { type: "listItem"; content: StoryBlock[] };
+/** One block of the story. Titles are level 2, subtitles level 3 (the project's name is the page's level 1). */
+export type StoryBlock =
+  | { type: "paragraph"; content?: StoryInline[] }
+  | { type: "heading"; attrs: { level: 2 | 3 }; content?: StoryInline[] }
+  | { type: "blockquote"; content: StoryBlock[] }
+  | { type: "bulletList"; content: StoryListItem[] }
+  | { type: "orderedList"; attrs?: { start: number }; content: StoryListItem[] }
+  | { type: "horizontalRule" };
+/** The story as the dashboard's editor writes it. */
+export type StoryDoc = { type: "doc"; content: StoryBlock[] };
+
+/** A project made with AI, as the dashboard saves it. */
+export interface Project {
   slug: string;
   title: string;
-  excerpt: string;
-  platform: SocialKey;
-  /** Link to the original on Substack / Medium / X / LinkedIn */
-  url: string;
+  /** One or two sentences, for cards, search results and link previews */
+  summary: string;
+  /** The write-up as plain paragraphs, for search results and previews (made from `story` when there is one) */
+  description: string[];
+  /** The write-up with titles, lists and quotes, from the dashboard's editor */
+  story?: StoryDoc;
+  media: ProjectMedia;
+  /** Where people can try it. Paths like "/memory" stay on this site */
+  demoUrl?: string;
+  /** Where the code lives */
+  githubUrl?: string;
+  tags: string[];
   /** ISO date, e.g. "2026-11-20" */
   date: string;
-  readingMinutes: number;
-  tags: string[];
+  /** Pinned under "My latest work" on the home page */
   featured?: boolean;
-  /** Optional cover image URL */
-  cover?: string;
-  /** Paragraphs shown in the on-site reading view. Leave empty to link out only. */
-  body?: string[];
+  /** The prompt or skill that built it, shown with a copy button (optional) */
+  prompt?: string;
+  /** Saved in the dashboard but not on the site yet */
+  draft?: boolean;
 }
 
 /** The flower frame around a memory print. */

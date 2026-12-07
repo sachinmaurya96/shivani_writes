@@ -1,19 +1,19 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { formatDate } from "@/lib/format";
-import { socials } from "@/lib/site";
-import type { Post } from "@/lib/types";
+import type { Project } from "@/lib/types";
 import { bus } from "./garden/bus";
-import { ArrowIcon, SearchIcon, SocialIcon } from "./Icons";
-import { PlatformTag, platformName } from "./PostRow";
-
-type Platform = Post["platform"] | "all";
+import { ArrowIcon, SearchIcon } from "./Icons";
 
 const monthOf = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
-/** One stretch of branch per piece. It bulges toward the card so the blossom sits right beside it. */
+/** How many tags get a filter pill. Search still finds the rest. */
+const PILL_TAGS = 10;
+
+/** One stretch of branch per project. It bulges toward the card so the blossom sits right beside it. */
 function Stem({ side }: { side: "left" | "right" }) {
   const bulge = side === "right" ? 74 : 46;
   return (
@@ -35,45 +35,40 @@ function Blossom() {
   );
 }
 
-function PostLink({ post, children }: { post: Post; children: React.ReactNode }) {
-  return post.body?.length ? (
-    <Link href={`/writing/${post.slug}`}>{children}</Link>
-  ) : (
-    <a href={post.url} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  );
-}
-
 /**
- * Every piece on one flowering branch, newest at the top. The branch grows as
- * you scroll and each piece opens as a blossom; hover one and it turns and lets
- * a few petals go. Search and filters ride along in a glass bar.
+ * Every project on one flowering branch, newest at the top. The branch grows as
+ * you scroll and each project opens as a blossom; hover one and it turns and
+ * lets a few petals go. Search and tag filters ride along in a glass bar.
  */
-export function WritingExplorer({ posts }: { posts: Post[] }) {
+export function ProjectExplorer({ projects }: { projects: Project[] }) {
   const [query, setQuery] = useState("");
-  const [platform, setPlatform] = useState<Platform>("all");
   const [tag, setTag] = useState<string | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
 
-  const tags = useMemo(() => Array.from(new Set(posts.flatMap((p) => p.tags))).sort(), [posts]);
+  // the most used tags, so the bar stays small as projects pile up
+  const tags = useMemo(() => {
+    const uses = new Map<string, number>();
+    for (const t of projects.flatMap((p) => p.tags)) uses.set(t, (uses.get(t) ?? 0) + 1);
+    return [...uses]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, PILL_TAGS)
+      .map(([t]) => t);
+  }, [projects]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return posts.filter(
+    return projects.filter(
       (p) =>
-        (platform === "all" || p.platform === platform) &&
         (!tag || p.tags.includes(tag)) &&
-        (!q || p.title.toLowerCase().includes(q) || p.excerpt.toLowerCase().includes(q))
+        (!q || [p.title, p.summary, ...p.tags].some((text) => text.toLowerCase().includes(q)))
     );
-  }, [posts, query, platform, tag]);
+  }, [projects, query, tag]);
 
   const clear = () => {
     setQuery("");
-    setPlatform("all");
     setTag(null);
   };
-  const filtered = query || platform !== "all" || tag;
+  const filtered = query || tag;
 
   // grow each stretch of branch as it scrolls into view
   useEffect(() => {
@@ -93,7 +88,7 @@ export function WritingExplorer({ posts }: { posts: Post[] }) {
     return () => io.disconnect();
   }, [results]);
 
-  // hovering a piece lets a few petals go from its blossom
+  // hovering a project lets a few petals go from its blossom
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -129,18 +124,10 @@ export function WritingExplorer({ posts }: { posts: Post[] }) {
       <div className="explorer__bar">
         <label className="explorer__search">
           <SearchIcon size={18} />
-          <span className="sr-only">Search writing</span>
-          <input type="search" placeholder="Search titles and summaries" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <span className="sr-only">Search projects</span>
+          <input type="search" placeholder="Search projects, tools and tags" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
-        <div className="explorer__platforms" role="group" aria-label="Filter by platform">
-          {(["all", ...socials.map((s) => s.key)] as Platform[]).map((p) => (
-            <button key={p} type="button" className="explorer__platform" aria-pressed={platform === p} onClick={() => setPlatform(p)}>
-              {p !== "all" && <SocialIcon name={p} size={14} />}
-              {p === "all" ? "Everywhere" : platformName(p)}
-            </button>
-          ))}
-        </div>
-        <div className="explorer__topics" role="group" aria-label="Filter by topic">
+        <div className="explorer__topics" role="group" aria-label="Filter by tag">
           {tags.map((t) => (
             <button key={t} type="button" className="explorer__topic" aria-pressed={tag === t} onClick={() => setTag(tag === t ? null : t)}>
               {t}
@@ -151,7 +138,7 @@ export function WritingExplorer({ posts }: { posts: Post[] }) {
 
       <p className="explorer__count" aria-live="polite">
         <span>
-          {results.length} {results.length === 1 ? "piece" : "pieces"} on the branch
+          {results.length} {results.length === 1 ? "project" : "projects"} on the branch
         </span>
         {filtered ? (
           <button type="button" className="link-button" onClick={clear}>
@@ -162,12 +149,13 @@ export function WritingExplorer({ posts }: { posts: Post[] }) {
 
       {results.length ? (
         <ol className="branch" ref={listRef}>
-          {results.map((post, i) => {
+          {results.map((project, i) => {
             const side = i % 2 ? "left" : "right";
-            const month = monthOf(post.date);
+            const month = monthOf(project.date);
             const newMonth = i === 0 || monthOf(results[i - 1].date) !== month;
+            const cover = project.media.type === "video" ? project.media.poster : project.media.src;
             return (
-              <Fragment key={post.slug}>
+              <Fragment key={project.slug}>
                 {newMonth && (
                   <li className="branch__month" aria-hidden="true">
                     <span>{month}</span>
@@ -180,23 +168,26 @@ export function WritingExplorer({ posts }: { posts: Post[] }) {
                     <Blossom />
                   </div>
                   <article className="bloom__card">
+                    <div className="bloom__shot">
+                      <Image src={cover} alt="" width={project.media.width} height={project.media.height} sizes="(max-width: 760px) 90vw, 460px" />
+                      {project.media.type === "video" && <span className="bloom__badge">video</span>}
+                    </div>
                     <div className="bloom__meta">
-                      <PlatformTag platform={post.platform} />
-                      <time dateTime={post.date}>{formatDate(post.date)}</time>
-                      <span>{post.readingMinutes} min read</span>
+                      <time dateTime={project.date}>{formatDate(project.date)}</time>
+                      {project.prompt && <span className="bloom__prompt">prompt included</span>}
                     </div>
                     <h2 className="bloom__title">
-                      <PostLink post={post}>{post.title}</PostLink>
+                      <Link href={`/projects/${project.slug}`}>{project.title}</Link>
                     </h2>
-                    <p className="bloom__excerpt">{post.excerpt}</p>
+                    <p className="bloom__excerpt">{project.summary}</p>
                     <div className="bloom__foot">
-                      <ul className="bloom__tags" aria-label="Topics">
-                        {post.tags.map((t) => (
+                      <ul className="bloom__tags" aria-label="Tags">
+                        {project.tags.slice(0, 3).map((t) => (
                           <li key={t}>{t}</li>
                         ))}
                       </ul>
                       <span className="bloom__cta" aria-hidden="true">
-                        {post.body?.length ? "Read here" : `On ${platformName(post.platform)}`} <ArrowIcon size={15} />
+                        See the project <ArrowIcon size={15} />
                       </span>
                     </div>
                   </article>
@@ -210,7 +201,7 @@ export function WritingExplorer({ posts }: { posts: Post[] }) {
         <div className="explorer__empty">
           <Blossom />
           <p>
-            Nothing has bloomed for {query ? `"${query}"` : "those filters"} yet. Try another word, or clear the filters.
+            Nothing has bloomed for {query ? `"${query}"` : "that tag"} yet. Try another word, or clear the filters.
           </p>
           <button type="button" className="btn btn--ghost" onClick={clear}>
             Clear filters

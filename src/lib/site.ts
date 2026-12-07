@@ -23,11 +23,13 @@ export const site = {
     process.env.NEXT_PUBLIC_SITE_URL ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://shivanimaurya.com"),
   description:
-    "Shivani Maurya writes essays, letters and short notes. This is the garden where all of it grows.",
+    "Shivani Maurya builds beautiful little things with AI: living scenes, playful tools and interactive experiments for the web, each shared with the prompt that made it.",
   /** The one-line intro on the home page. The accent is set in italic rose. */
-  tagline: { before: "I write", accent: "slow letters", after: "for a hurried world." },
+  tagline: { before: "I build", accent: "beautiful little things", after: "with AI." },
   intro:
-    "Essays, letters and small notes on attention, growth and the quiet parts of ordinary days, sent out slowly from Substack and Medium.",
+    "Living scenes, playful tools and tiny experiments for the web. Each one comes with the story of how it was made and the prompt that built it.",
+  /** Search keywords for the whole site */
+  keywords: ["AI projects", "creative coding", "interactive web", "three.js", "WebGL", "prompts", "generative design"],
   portrait: "/images/shivani.jpg",
 };
 
@@ -37,50 +39,51 @@ export const socials: Social[] = [
     label: "Substack",
     handle: "@shivanimaurya1",
     url: "https://substack.com/@shivanimaurya1",
-    blurb: "Long letters, sent slowly. The best place to read me first.",
+    blurb: "Longer notes on how each project came together.",
   },
   {
     key: "medium",
     label: "Medium",
     handle: "@shivani_writes",
     url: "https://medium.com/@shivani_writes",
-    blurb: "Essays and reflections, collected in one quiet shelf.",
+    blurb: "Write-ups and walkthroughs, kept on one quiet shelf.",
   },
   {
     key: "x",
     label: "X",
     handle: "@shivani_writes1",
     url: "https://x.com/shivani_writes1",
-    blurb: "Threads, half-formed thoughts and the occasional rant.",
+    blurb: "Quick previews and works in progress.",
   },
   {
     key: "linkedin",
     label: "LinkedIn",
     handle: "Shivani Maurya",
     url: "https://www.linkedin.com/in/shivani-maurya-1985aa28b/",
-    blurb: "Work, writing projects and collaborations.",
+    blurb: "Work, collaborations and the odd milestone.",
   },
 ];
 
 export const nav = [
   { href: "/", label: "Home" },
-  { href: "/writing", label: "Writing" },
+  { href: "/projects", label: "Projects" },
   { href: "/memory", label: "Memories" },
+  { href: "/relax", label: "Relax" },
   { href: "/about", label: "About" },
 ];
 
 /** The casual links across the top of every page. The logo in the middle goes home. */
 export const topLinks = [
-  { href: "/writing", label: "my writing" },
+  { href: "/projects", label: "my projects" },
   { href: "/about", label: "about me" },
   { href: "/memory", label: "make a memory" },
 ];
 
-// Topics shown on the About page. Replace with what you actually write about.
+// What you like to make, shown on the About page's wind chimes. Replace with your own.
 export const topics = [
-  { name: "Essays", text: "Long-form pieces that start with a question and follow it wherever it goes." },
-  { name: "Personal growth", text: "Notes on habits, attention, and becoming a little kinder to myself." },
-  { name: "Books and reading", text: "What I'm reading, what stayed with me, and why." },
-  { name: "Creativity", text: "The craft of writing, staying curious, and making things in public." },
-  { name: "Life and seasons", text: "Small observations about change, slowness and ordinary days." },
+  { name: "Living scenes", text: "Still pictures that breathe: water that ripples, petals that fall, light that moves." },
+  { name: "Playful tools", text: "Small, useful things that feel good to use, like a camera that prints flower-framed photos." },
+  { name: "Interactive toys", text: "Things you can poke, brush and play with, just to see what happens." },
+  { name: "Prompts & skills", text: "The words behind each project, shared so you can build your own." },
+  { name: "Tiny experiments", text: "Quick ideas made in an afternoon and kept because they made me smile." },
 ];

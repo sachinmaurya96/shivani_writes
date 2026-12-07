@@ -8,7 +8,7 @@ export function Footer() {
       <div className="footer__inner glass">
         <div>
           <p className="footer__name">{site.name}</p>
-          <p className="footer__note">Written slowly, grown in public. © {new Date().getFullYear()}</p>
+          <p className="footer__note">Made with AI, grown in public. © {new Date().getFullYear()}</p>
         </div>
         <ul className="footer__nav">
           {nav.map((n) => (

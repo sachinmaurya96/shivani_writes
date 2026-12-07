@@ -1,14 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CameraIcon, SocialIcon } from "@/components/Icons";
+import { JsonLd } from "@/components/JsonLd";
 import { MoonGate } from "@/components/MoonGate";
 import { WindChimes } from "@/components/WindChimes";
 import { GARDEN_ART } from "@/lib/garden-art";
+import { absoluteUrl } from "@/lib/format";
 import { site, socials, topics } from "@/lib/site";
+
+const description = `Meet ${site.name}: what I like to make with AI, and where to find me.`;
 
 export const metadata: Metadata = {
   title: "About",
-  description: "Who Shivani Maurya is, what she writes about, and where to find her.",
+  description,
+  alternates: { canonical: "/about" },
+  openGraph: {
+    type: "profile",
+    url: "/about",
+    siteName: site.name,
+    title: `About ${site.name}`,
+    description,
+    images: [{ url: site.portrait, width: 1254, height: 1254, alt: `Portrait of ${site.name}` }],
+  },
 };
 
 /** A corner of the garden painting for each stamp: centre (fractions of the image) and zoom. */
@@ -53,6 +66,25 @@ function Postmark({ id }: { id: string }) {
 export default function AboutPage() {
   return (
     <div className="page page--top about-page">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "ProfilePage",
+          url: absoluteUrl("/about"),
+          name: `About ${site.name}`,
+          description,
+          mainEntity: {
+            "@type": "Person",
+            "@id": `${site.url}#person`,
+            name: site.name,
+            url: site.url,
+            image: absoluteUrl(site.portrait),
+            description: site.description,
+            knowsAbout: topics.map((t) => t.name),
+            sameAs: socials.map((s) => s.url),
+          },
+        }}
+      />
       {/* Through the moon gate */}
       <section className="intro">
         <MoonGate src={site.portrait} alt="Illustrated portrait of Shivani Maurya in a pink blazer" />
@@ -63,21 +95,21 @@ export default function AboutPage() {
           </h1>
           {/* Placeholder bio: rewrite this in your own words */}
           <p className="intro__lede">
-            I&apos;m a writer. I write essays and letters about attention, growth, books and the quiet parts of
-            ordinary life.
+            I build beautiful little things with AI: living scenes, playful tools and experiments you can touch.
           </p>
           <p>
-            I started writing to understand my own thoughts, and kept going because people wrote back. Most of my long
-            pieces live on Substack and Medium; the shorter, scrappier ones show up on X and LinkedIn.
+            Each project starts as a feeling I want to capture, then grows through a long conversation with AI until
+            it feels right. I share every one here with the story of how it came together, and the prompt that built
+            it, so you can make your own.
           </p>
           <p>
-            This site is the garden where all of it grows together. Some pieces bloom, some fall, and new ones come up
+            This site is the garden where all of it grows together. Some ideas bloom, some fall, and new ones come up
             every season.
           </p>
           <p className="intro__sign">Shivani</p>
           <div className="hero__actions">
-            <Link href="/writing" className="btn btn--primary">
-              Read my writing
+            <Link href="/projects" className="btn btn--primary">
+              See my projects
             </Link>
             <Link href="/memory" className="memory-btn">
               <span className="memory-btn__print" aria-hidden="true">
@@ -92,12 +124,12 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* What I write about, on wind chimes */}
+      {/* What I like to make, on wind chimes */}
       <section className="about-section" aria-labelledby="topics-title">
         <header className="garden-head">
           <p className="garden-head__eyebrow">the things I keep coming back to</p>
           <h2 id="topics-title" className="garden-head__title">
-            What I write <em>about</em>
+            What I like to <em>make</em>
           </h2>
           <p className="garden-head__lede">Each one hangs on a glass wind chime. Brush past and listen.</p>
         </header>
@@ -107,7 +139,7 @@ export default function AboutPage() {
       {/* Find me, as postage stamps */}
       <section className="about-section" aria-labelledby="find-title">
         <header className="garden-head">
-          <p className="garden-head__eyebrow">every letter goes out from one of these</p>
+          <p className="garden-head__eyebrow">say hello, or follow along</p>
           <h2 id="find-title" className="garden-head__title">
             Where to <em>find</em> me
           </h2>
@@ -115,15 +147,14 @@ export default function AboutPage() {
         <ul className="stamps">
           {socials.map((s) => (
             <li key={s.key}>
-              <a href={s.url} target="_blank" rel="noopener noreferrer" className="stamp" data-platform={s.key}>
+              <a href={s.url} target="_blank" rel="noopener noreferrer" className="stamp" data-platform={s.key} aria-label={`${s.label}: ${s.handle}`}>
                 <span className="stamp__paper">
                   <span className="stamp__face">
                     <span className="stamp__art" style={stampArt(s.key)} />
                     <span className="stamp__name">
                       <SocialIcon name={s.key} size={16} />
-                      {s.label}
+                      {s.handle}
                     </span>
-                    <span className="stamp__handle">{s.handle}</span>
                   </span>
                 </span>
                 <Postmark id={s.key} />
