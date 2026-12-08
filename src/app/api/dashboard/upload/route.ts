@@ -1,7 +1,8 @@
 import { isSignedIn } from "@/lib/auth";
-import { FOLDERS, uploadTicket } from "@/lib/cloudinary";
-import { removeUnusedUploads, reserveUpload, type Purpose } from "@/lib/media-store";
-import { IMAGE_TYPES, POSTER_TYPES, VIDEO_TYPES } from "@/lib/project-draft";
+import { PRESETS, uploadTicket, type ResourceType } from "@/lib/cloudinary";
+import { isOurUpload, removeUnusedUploads, reserveUpload, type Purpose } from "@/lib/media-store";
+import { IMAGE_TYPES, isZipFile, POSTER_TYPES, VIDEO_TYPES } from "@/lib/project-draft";
+import { isAudioFile } from "@/lib/track-draft";
 import { isSameOrigin } from "@/lib/request";
 import { uploadLimits } from "@/lib/uploads";
 
@@ -40,23 +41,38 @@ export async function POST(request: Request) {
   const data = await body(request);
   const purpose = data?.purpose as Purpose;
   const type = typeof data?.type === "string" ? data.type : "";
+  const name = typeof data?.name === "string" ? data.name.slice(0, 300) : "";
   const bytes = typeof data?.bytes === "number" ? data.bytes : NaN;
-  if (purpose !== "media" && purpose !== "poster") return fail("That upload request didn't make sense. Reload the page and try again.", 400);
+  if (!["media", "poster", "audio", "attachment"].includes(purpose)) return fail("That upload request didn't make sense. Reload the page and try again.", 400);
 
-  const allowed = purpose === "poster" ? POSTER_TYPES : [...IMAGE_TYPES, ...VIDEO_TYPES];
-  if (!allowed.includes(type)) {
-    return fail(purpose === "poster" ? "Use a JPG, PNG, WebP or AVIF picture for the cover." : "Use a JPG, PNG, WebP, AVIF or GIF picture, or an MP4 or WebM video.", 415);
+  // what kind of file this purpose takes, and where Cloudinary keeps it
+  let resourceType: ResourceType;
+  let preset: string;
+  let kind: string;
+  if (purpose === "audio") {
+    if (!isAudioFile(name, type)) return fail("Use an MP3, M4A, WAV, OGG, AAC or FLAC audio file.", 415);
+    [resourceType, preset, kind] = ["video", PRESETS.audio, "track"];
+  } else if (purpose === "attachment") {
+    if (!isZipFile(name, type)) return fail("Attach ZIP files only (a name ending in .zip).", 415);
+    [resourceType, preset, kind] = ["raw", PRESETS.attachment, "ZIP file"];
+  } else {
+    const allowed = purpose === "poster" ? POSTER_TYPES : [...IMAGE_TYPES, ...VIDEO_TYPES];
+    if (!allowed.includes(type)) {
+      return fail(purpose === "poster" ? "Use a JPG, PNG, WebP or AVIF picture for the cover." : "Use a JPG, PNG, WebP, AVIF or GIF picture, or an MP4 or WebM video.", 415);
+    }
+    resourceType = VIDEO_TYPES.includes(type) ? "video" : "image";
+    preset = resourceType === "video" ? PRESETS.video : PRESETS.image;
+    kind = resourceType === "video" ? "video" : "picture";
   }
-  const resourceType = VIDEO_TYPES.includes(type) ? "video" : "image";
   const limits = await uploadLimits();
-  const max = resourceType === "video" ? limits.video : limits.image;
+  const max = purpose === "audio" ? limits.audio : purpose === "attachment" ? limits.attachment : resourceType === "video" ? limits.video : limits.image;
   if (!Number.isInteger(bytes) || bytes <= 0) return fail("That file looks empty. Try another one.", 400);
-  if (bytes > max) return fail(`That file is over ${Math.floor(max / 1048576)} MB, the most your Cloudinary plan takes for a ${resourceType === "video" ? "video" : "picture"}.`, 413);
+  if (bytes > max) return fail(`That file is over ${Math.floor(max / 1048576)} MB, the most allowed for a ${kind}.`, 413);
 
   try {
     const publicId = await reserveUpload(resourceType, purpose);
     if (!publicId) return fail("There are too many unfinished uploads. Save or remove some, then try again.", 429);
-    return Response.json({ ...uploadTicket(resourceType, publicId), publicId, chunkBytes: CHUNK_BYTES }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ ...uploadTicket(resourceType, publicId, preset), publicId, chunkBytes: CHUNK_BYTES }, { headers: { "Cache-Control": "no-store" } });
   } catch (problem) {
     console.error("An upload couldn't start.", problem instanceof Error ? problem.message : problem);
     return fail("The upload couldn't start. Wait a moment and try again.", 503);
@@ -68,7 +84,7 @@ export async function DELETE(request: Request) {
   const no = await refused(request);
   if (no) return no;
   const publicId = (await body(request))?.publicId;
-  if (typeof publicId !== "string" || !publicId.startsWith(`${FOLDERS.projects}/`) || !/^[a-z0-9/_-]{1,255}$/i.test(publicId)) {
+  if (typeof publicId !== "string" || !isOurUpload(publicId) || !/^[a-z0-9/_.-]{1,255}$/i.test(publicId)) {
     return fail("That isn't one of your uploads.", 400);
   }
   try {

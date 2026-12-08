@@ -6,23 +6,19 @@ import { MoonGate } from "@/components/MoonGate";
 import { WindChimes } from "@/components/WindChimes";
 import { GARDEN_ART } from "@/lib/garden-art";
 import { absoluteUrl } from "@/lib/format";
+import { breadcrumbs, pageMetadata, PERSON_ID, WEBSITE_ID } from "@/lib/seo";
 import { site, socials, topics } from "@/lib/site";
 
-const description = `Meet ${site.name}: what I like to make with AI, and where to find me.`;
+const description = `Meet ${site.name}: the living scenes, playful tools and tiny experiments I make with AI, how I make them, and where to find me.`;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "About",
+  socialTitle: `About ${site.name}`,
   description,
-  alternates: { canonical: "/about" },
-  openGraph: {
-    type: "profile",
-    url: "/about",
-    siteName: site.name,
-    title: `About ${site.name}`,
-    description,
-    images: [{ url: site.portrait, width: 1254, height: 1254, alt: `Portrait of ${site.name}` }],
-  },
-};
+  path: "/about",
+  type: "profile",
+  image: { url: "/images/og/about.jpg", width: 1200, height: 630, alt: `${site.name}: hi, I'm Shivani` },
+});
 
 /** A corner of the garden painting for each stamp: centre (fractions of the image) and zoom. */
 const STAMP_ART: Record<string, { x: number; y: number; zoom: number }> = {
@@ -69,20 +65,29 @@ export default function AboutPage() {
       <JsonLd
         data={{
           "@context": "https://schema.org",
-          "@type": "ProfilePage",
-          url: absoluteUrl("/about"),
-          name: `About ${site.name}`,
-          description,
-          mainEntity: {
-            "@type": "Person",
-            "@id": `${site.url}#person`,
-            name: site.name,
-            url: site.url,
-            image: absoluteUrl(site.portrait),
-            description: site.description,
-            knowsAbout: topics.map((t) => t.name),
-            sameAs: socials.map((s) => s.url),
-          },
+          "@graph": [
+            {
+              "@type": "ProfilePage",
+              url: absoluteUrl("/about"),
+              name: `About ${site.name}`,
+              description,
+              inLanguage: "en",
+              isPartOf: { "@id": WEBSITE_ID },
+              mainEntity: {
+                "@type": "Person",
+                "@id": PERSON_ID,
+                name: site.name,
+                givenName: site.firstName,
+                familyName: site.lastName,
+                url: site.url,
+                image: absoluteUrl(site.portrait),
+                description: site.description,
+                knowsAbout: topics.map((t) => t.name),
+                sameAs: socials.map((s) => s.url),
+              },
+            },
+            breadcrumbs([{ name: "About", path: "/about" }]),
+          ],
         }}
       />
       {/* Through the moon gate */}

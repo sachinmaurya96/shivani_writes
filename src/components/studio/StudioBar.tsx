@@ -2,7 +2,7 @@ import Link from "next/link";
 import { logout } from "@/app/dashboard/actions";
 import { memoryCounts } from "@/lib/memory-store";
 import { site } from "@/lib/site";
-import { CameraIcon, ExternalIcon, LogOutIcon, PlusIcon } from "../Icons";
+import { CameraIcon, ExternalIcon, LogOutIcon, MusicIcon, PlusIcon } from "../Icons";
 
 /** How many prints are waiting for a look, or 0 if that can't be told right now. */
 async function waiting() {
@@ -28,6 +28,9 @@ export async function StudioBar() {
         </Link>
         <Link href="/dashboard" className="studio-bar__link">
           Projects
+        </Link>
+        <Link href="/dashboard/music" className="studio-bar__link">
+          <MusicIcon size={16} /> Music
         </Link>
         <Link href="/dashboard/memories" className="studio-bar__link">
           <CameraIcon size={16} /> Memories

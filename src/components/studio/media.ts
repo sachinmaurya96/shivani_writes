@@ -73,14 +73,15 @@ export async function videoCover(file: File) {
   }
 }
 
-export type UploadPurpose = "media" | "poster";
+export type UploadPurpose = "media" | "poster" | "audio" | "attachment";
 
-/** A file now in Cloudinary. The server checks it again before a project can use it. */
+/** A file now in Cloudinary. The server checks it again before anything can use it. */
 export interface Uploaded {
   publicId: string;
   src: string;
   width: number;
   height: number;
+  bytes: number;
 }
 
 interface Ticket {
@@ -96,7 +97,7 @@ async function askToUpload(file: File, purpose: UploadPurpose): Promise<Ticket> 
     res = await fetch("/api/dashboard/upload", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ purpose, type: file.type, bytes: file.size }),
+      body: JSON.stringify({ purpose, type: file.type, name: file.name, bytes: file.size }),
     });
   } catch {
     throw new Error("The upload couldn't start. Check your connection and try again.");
@@ -149,7 +150,7 @@ export async function uploadFile(file: File, purpose: UploadPurpose, onProgress:
     }
   }
   if (result.public_id !== ticket.publicId || typeof result.secure_url !== "string") throw new Error("The upload didn't finish. Try again.");
-  return { publicId: ticket.publicId, src: result.secure_url, width: Number(result.width) || 0, height: Number(result.height) || 0 };
+  return { publicId: ticket.publicId, src: result.secure_url, width: Number(result.width) || 0, height: Number(result.height) || 0, bytes: Number(result.bytes) || file.size };
 }
 
 /** Lets go of an upload the editor no longer needs. The server deletes it only if no project uses it. */

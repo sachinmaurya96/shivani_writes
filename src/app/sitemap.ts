@@ -6,13 +6,14 @@ export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const projects = await getProjects();
-  const latest = projects[0]?.date;
+  // when anything on the home page and the projects list last changed
+  const latest = projects.map((p) => p.updatedAt ?? p.date).sort().at(-1);
   return [
     { url: absoluteUrl("/"), lastModified: latest, changeFrequency: "weekly", priority: 1 },
     { url: absoluteUrl("/projects"), lastModified: latest, changeFrequency: "weekly", priority: 0.9 },
     ...projects.map((p) => ({
       url: absoluteUrl(`/projects/${p.slug}`),
-      lastModified: p.date,
+      lastModified: p.updatedAt ?? p.date,
       changeFrequency: "monthly" as const,
       priority: 0.8,
       images: [absoluteUrl(p.media.type === "video" ? p.media.poster : p.media.src)],

@@ -16,14 +16,17 @@ export const site = {
   lastName: "Maurya",
   handle: "@shivani_writes",
   /**
-   * The site's address, for share links and social previews. On Vercel the production
-   * domain is picked up on its own; set NEXT_PUBLIC_SITE_URL to choose it yourself.
+   * The site's address, for canonical URLs, the sitemap, share links and social
+   * previews. Set NEXT_PUBLIC_SITE_URL to change it without editing code. (Vercel's
+   * own *.vercel.app address is deliberately not used, so search engines only ever
+   * see this one.)
    */
-  url:
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "https://shivanimaurya.com"),
+  url: (process.env.NEXT_PUBLIC_SITE_URL || "https://shivani-writes.browserailab.com").replace(/\/$/, ""),
+  /** For search results and link previews: kept under 160 characters so it isn't cut off */
   description:
-    "Shivani Maurya builds beautiful little things with AI: living scenes, playful tools and interactive experiments for the web, each shared with the prompt that made it.",
+    "Shivani Maurya builds beautiful little things with AI: living scenes, playful tools and interactive web experiments, each shared with the prompt behind it.",
+  /** The language and region of the site, for link previews */
+  locale: "en_IN",
   /** The one-line intro on the home page. The accent is set in italic rose. */
   tagline: { before: "I build", accent: "beautiful little things", after: "with AI." },
   intro:

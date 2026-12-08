@@ -9,9 +9,12 @@ import { GardenShell } from "@/components/GardenShell";
 import { Nav } from "@/components/Nav";
 import { SeasonProvider } from "@/components/SeasonProvider";
 import { SideDock } from "@/components/SideDock";
-import { site } from "@/lib/site";
+import { DEFAULT_SHARE_IMAGE } from "@/lib/seo";
+import { site, socials } from "@/lib/site";
 
-// Each page sets its own canonical URL; one here would mark every page as a copy of the home page.
+const twitterHandle = socials.find((s) => s.key === "x")?.handle;
+
+// Each page sets its own canonical URL and preview cards (see src/lib/seo.ts); these are the fallbacks.
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: `${site.name} · Projects made with AI`, template: `%s · ${site.name}` },
@@ -20,21 +23,34 @@ export const metadata: Metadata = {
   keywords: [...site.keywords, site.name],
   authors: [{ name: site.name, url: site.url }],
   creator: site.name,
+  category: "technology",
   openGraph: {
     type: "website",
     siteName: site.name,
-    locale: "en_IN",
+    locale: site.locale,
     title: `${site.name} · Projects made with AI`,
     description: site.description,
-    images: [{ url: site.portrait, width: 1254, height: 1254, alt: `Portrait of ${site.name}` }],
+    images: [DEFAULT_SHARE_IMAGE],
   },
-  twitter: { card: "summary_large_image", title: site.name, description: site.description, images: [site.portrait] },
-  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-video-preview": -1 } },
+  twitter: {
+    card: "summary_large_image",
+    title: `${site.name} · Projects made with AI`,
+    description: site.description,
+    images: [DEFAULT_SHARE_IMAGE.url],
+    ...(twitterHandle && { creator: twitterHandle, site: twitterHandle }),
+  },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
   formatDetection: { telephone: false, email: false, address: false },
+  // proves the site is yours to Google Search Console and Bing Webmaster Tools (optional, see .env.example)
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    ...(process.env.BING_SITE_VERIFICATION && { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } }),
+  },
 };
 
 export const viewport: Viewport = {
   themeColor: "#eac4cf",
+  colorScheme: "light",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

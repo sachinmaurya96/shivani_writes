@@ -29,7 +29,7 @@ const LENS_NOTES: Record<Lens, string> = {
   open: "Smile, then press the shutter.",
   blocked: "The camera is blocked. Allow it in your browser's site settings, or choose a photo instead.",
   missing: "No camera found here. You can choose a photo instead.",
-  insecure: "The camera needs a secure (https) connection. You can choose a photo instead.",
+  insecure: "This page isn't on a secure (https) connection, so the browser keeps the camera closed. You can choose a photo instead.",
 };
 
 /** Where the first prints land on the board, loosely scattered. */
@@ -204,6 +204,11 @@ export function MemoryBooth({ wall }: { wall: WallPage | null }) {
     };
   }, []);
 
+  // browsers only lend the camera to secure (https) pages, so say so before anyone taps
+  useEffect(() => {
+    if (!window.isSecureContext) setLens("insecure");
+  }, []);
+
   const openLens = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
       setLens(window.isSecureContext ? "missing" : "insecure");
@@ -211,16 +216,30 @@ export function MemoryBooth({ wall }: { wall: WallPage | null }) {
     }
     setNote("");
     setLens("opening");
+    streamRef.current?.getTracks().forEach((t) => t.stop());
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 1280 } },
         audio: false,
       });
       streamRef.current = stream;
+      // phones stop the camera when the screen locks or the tab is put away; it can be opened again
+      stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+        if (streamRef.current === stream) streamRef.current = null;
+        setLens("closed");
+      });
       const video = videoRef.current;
       if (video) {
+        video.muted = true;
         video.srcObject = stream;
         await video.play().catch(() => {});
+        // some phones only know the picture's size a moment after it starts playing
+        if (!video.videoWidth) {
+          await new Promise((resolve) => {
+            video.addEventListener("loadedmetadata", resolve, { once: true });
+            setTimeout(resolve, 3000);
+          });
+        }
       }
       setLens("open");
     } catch (err) {
@@ -247,7 +266,14 @@ export function MemoryBooth({ wall }: { wall: WallPage | null }) {
 
   const shoot = async () => {
     const video = videoRef.current;
-    if (lens !== "open" || busy || !video || !video.videoWidth) return;
+    if (lens !== "open" || busy || !video) return;
+    if (!video.videoWidth) {
+      // the preview hasn't started yet (it can stall on phones); nudge it and ask for another tap
+      video.play().catch(() => {});
+      setNote("The camera is still waking up. Try again in a moment.");
+      return;
+    }
+    setNote("");
     setBusy(true);
     if (timer) {
       for (let s = 3; s > 0; s--) {

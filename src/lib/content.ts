@@ -2,6 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import { requireAdmin } from "./auth";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { db, StoreError } from "./db";
 import { toRecord } from "./project-record";
 import type { Project, ProjectMedia, StoryDoc } from "./types";
@@ -14,7 +15,21 @@ import type { Project, ProjectMedia, StoryDoc } from "./types";
 export const PROJECTS_TAG = "projects";
 
 const COLUMNS =
-  "slug,title,summary,description,story,media_type,media_src,media_public_id,media_alt,media_width,media_height,poster_src,poster_public_id,demo_url,github_url,tags,made_on,prompt,status,featured";
+  "slug,title,summary,description,story,media_type,media_src,media_public_id,media_alt,media_width,media_height,poster_src,poster_public_id,demo_url,github_url,tags,made_on,prompt,status,featured,updated_at";
+// each project's ZIP downloads come along, in order (see toProject)
+const WITH_ATTACHMENTS = `${COLUMNS},project_attachments(id,label,filename,bytes,src,public_id,position)`;
+
+/**
+ * Runs a projects query with their attachments, or without them while the
+ * attachments migration (20261208120000) hasn't been applied yet, so the site
+ * keeps working if the code is deployed first.
+ */
+async function withAttachments(run: (columns: string) => PromiseLike<{ data: unknown; error: PostgrestError | null }>) {
+  const first = await run(WITH_ATTACHMENTS);
+  if (!first.error || !["PGRST200", "PGRST205", "42P01"].includes(first.error.code ?? "")) return first;
+  console.warn("Project attachments aren't in the database yet; run supabase/migrations/20261208120000_music_and_attachments.sql.");
+  return run(COLUMNS);
+}
 
 interface ProjectRow {
   slug: string;
@@ -37,6 +52,8 @@ interface ProjectRow {
   prompt: string | null;
   status: "draft" | "published";
   featured: boolean;
+  updated_at: string;
+  project_attachments?: { id: string; label: string; filename: string; bytes: number; src: string; public_id: string; position: number }[];
 }
 
 function toProject(row: ProjectRow): Project {
@@ -59,19 +76,26 @@ function toProject(row: ProjectRow): Project {
     ...(row.featured && { featured: true }),
     ...(row.prompt && { prompt: row.prompt }),
     ...(row.status === "draft" && { draft: true }),
+    updatedAt: row.updated_at,
+    attachments: [...(row.project_attachments ?? [])]
+      .sort((a, b) => a.position - b.position)
+      .map((a) => ({ id: a.id, publicId: a.public_id, src: a.src, label: a.label, filename: a.filename, bytes: a.bytes })),
   };
 }
 
 async function selectProjects(which: "published" | "all") {
-  let query = db().from("projects").select(COLUMNS);
-  if (which === "published") query = query.eq("status", "published");
-  const { data, error } = await query.order("made_on", { ascending: false }).order("created_at", { ascending: false });
+  const { data, error } = await withAttachments((columns) => {
+    let query = db().from("projects").select(columns);
+    if (which === "published") query = query.eq("status", "published");
+    return query.order("made_on", { ascending: false }).order("created_at", { ascending: false });
+  });
   if (error) throw new StoreError("Loading projects", error);
-  return (data as ProjectRow[]).map(toProject);
+  return (data as unknown as ProjectRow[]).map(toProject);
 }
 
-// only ever published projects, so nothing in this cache can expose a draft
-const publishedProjects = unstable_cache(() => selectProjects("published"), ["published-projects", "v1"], {
+// only ever published projects, so nothing in this cache can expose a draft.
+// The cache outlives builds and deployments: change the version whenever the shape of a project changes.
+const publishedProjects = unstable_cache(() => selectProjects("published"), ["published-projects", "v3"], {
   tags: [PROJECTS_TAG],
   revalidate: 3600,
 });
@@ -101,9 +125,9 @@ export async function loadProjects() {
 
 export async function loadProject(slug: string) {
   await requireAdmin();
-  const { data, error } = await db().from("projects").select(COLUMNS).eq("slug", slug).maybeSingle();
+  const { data, error } = await withAttachments((columns) => db().from("projects").select(columns).eq("slug", slug).maybeSingle());
   if (error) throw new StoreError("Loading a project", error);
-  return data ? toProject(data as ProjectRow) : null;
+  return data ? toProject(data as unknown as ProjectRow) : null;
 }
 
 /** Links already used by projects other than `except`. */
@@ -127,13 +151,26 @@ export async function saveProjectRecord(project: Project, originalSlug: string |
   throw new StoreError("Saving a project", error);
 }
 
-/** Deletes a project and returns it as it was (to tidy away its uploads), or null if it wasn't there. */
+/** Deletes a project (its attachments go with it) and returns it as it was, to tidy away its uploads, or null if it wasn't there. */
 export async function deleteProjectRecord(slug: string) {
-  await requireAdmin();
-  const { data, error } = await db().from("projects").delete().eq("slug", slug).select(COLUMNS);
+  const existing = await loadProject(slug);
+  if (!existing) return null;
+  const { error } = await db().from("projects").delete().eq("slug", slug);
   if (error) throw new StoreError("Deleting a project", error);
-  const [row] = data as ProjectRow[];
-  return row ? toProject(row) : null;
+  return existing;
+}
+
+/** A ZIP download on a published project, for its download link; null for drafts or anything else. */
+export async function attachmentForDownload(slug: string, id: string) {
+  const { data, error } = await db()
+    .from("project_attachments")
+    .select("public_id,filename,projects!inner(slug,status)")
+    .eq("id", id)
+    .eq("projects.slug", slug)
+    .eq("projects.status", "published")
+    .maybeSingle();
+  if (error) throw new StoreError("Finding a download", error);
+  return data ? { publicId: (data as { public_id: string }).public_id, filename: (data as { filename: string }).filename } : null;
 }
 
 /** Pins a published project to the home page (unpinning the rest), or unpins it. */

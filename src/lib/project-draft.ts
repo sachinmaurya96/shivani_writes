@@ -1,5 +1,5 @@
 import { cleanStory, storyFromParagraphs, storyParagraphs } from "./story";
-import type { Project, ProjectMedia, StoryDoc } from "./types";
+import type { Project, ProjectAttachment, ProjectMedia, StoryDoc } from "./types";
 
 /**
  * The project editor's form, and the rules a project has to pass before it's
@@ -21,12 +21,14 @@ export interface ProjectDraft {
   featured: boolean;
   draft: boolean;
   prompt: string;
+  /** ZIP downloads, optional */
+  attachments: ProjectAttachment[];
 }
 
 export type DraftField = Exclude<keyof ProjectDraft, "featured" | "draft"> | "alt" | "poster";
 export type DraftErrors = Partial<Record<DraftField, string>>;
 
-export const LIMITS = { title: 90, summary: 240, tags: 10, tag: 32, prompt: 8000 };
+export const LIMITS = { title: 90, summary: 240, tags: 10, tag: 32, prompt: 8000, attachments: 10, attachmentLabel: 80, filename: 120 };
 /** What reads best in search results and link previews */
 export const SEO = { title: 60, summaryMin: 70, summaryMax: 160 };
 
@@ -35,6 +37,29 @@ export const VIDEO_TYPES = ["video/mp4", "video/webm"];
 export const MEDIA_TYPES = [...IMAGE_TYPES, ...VIDEO_TYPES];
 /** A video's cover is a still picture */
 export const POSTER_TYPES = IMAGE_TYPES.filter((type) => type !== "image/gif");
+/** What browsers call a ZIP; some say nothing, so the .zip name decides (the server then checks the bytes) */
+export const ZIP_TYPES = ["application/zip", "application/x-zip-compressed", "application/x-zip", "multipart/x-zip"];
+export const isZipFile = (name: string, type: string) => name.toLowerCase().endsWith(".zip") && (ZIP_TYPES.includes(type) || type === "" || type === "application/octet-stream");
+
+const FILENAME = /^[A-Za-z0-9 ._()-]{1,116}\.zip$/;
+
+/** "My Skill Pack (v2).ZIP" → "My Skill Pack (v2).zip": safe characters only, always ending in .zip */
+export function zipFilename(name: string) {
+  const base = name
+    .replace(/\.zip$/i, "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9 ._()-]+/g, "-")
+    .replace(/^[-. ]+|[-. ]+$/g, "")
+    .slice(0, 116);
+  return `${base || "download"}.zip`;
+}
+
+/** "koi-pond_files.zip" → "Koi pond files", a starting label for the download link */
+export function labelFromFilename(name: string) {
+  const words = name.replace(/\.zip$/i, "").replace(/[-_.]+/g, " ").replace(/\s+/g, " ").trim();
+  return (words.charAt(0).toUpperCase() + words.slice(1)).slice(0, 80) || "Download";
+}
 
 export function slugify(text: string) {
   return text
@@ -62,12 +87,13 @@ export function draftFrom(project?: Project): ProjectDraft {
     featured: project?.featured ?? false,
     draft: project?.draft ?? false,
     prompt: project?.prompt ?? "",
+    attachments: project?.attachments ?? [],
   };
 }
 
 const str = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
 const size = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? Math.round(value) : 0);
-const id = (value: unknown) => (typeof value === "string" && /^[a-z0-9/_-]{1,255}$/i.test(value) ? { publicId: value } : {});
+const id = (value: unknown) => (typeof value === "string" && /^[a-z0-9/_.-]{1,255}$/i.test(value) && !value.includes("..") ? { publicId: value } : {});
 
 /** Rebuilds a draft from whatever arrived over the network, keeping only the right types. */
 export function readDraft(input: unknown): ProjectDraft {
@@ -94,6 +120,11 @@ export function readDraft(input: unknown): ProjectDraft {
     featured: o.featured === true,
     draft: o.draft === true,
     prompt: str(o.prompt, 20000),
+    attachments: (Array.isArray(o.attachments) ? o.attachments : []).slice(0, 40).flatMap((a): ProjectAttachment[] => {
+      const x = (a && typeof a === "object" ? a : {}) as Record<string, unknown>;
+      const publicId = id(x.publicId).publicId;
+      return publicId ? [{ publicId, src: str(x.src, 2000), label: str(x.label, 500), filename: str(x.filename, 500), bytes: size(x.bytes) }] : [];
+    }),
   };
 }
 
@@ -177,6 +208,13 @@ export function checkDraft(draft: ProjectDraft, taken: string[]): Checked {
   const prompt = draft.prompt.trim();
   if (prompt.length > LIMITS.prompt) errors.prompt = `Keep the prompt under ${LIMITS.prompt} characters.`;
 
+  const attachments = draft.attachments.map((a) => ({ ...a, label: tidy(a.label), filename: a.filename.trim() }));
+  if (attachments.length > LIMITS.attachments) errors.attachments = `Attach up to ${LIMITS.attachments} ZIP files.`;
+  else if (attachments.some((a) => !a.label)) errors.attachments = "Give each download a name for its link.";
+  else if (attachments.some((a) => a.label.length > LIMITS.attachmentLabel)) errors.attachments = `Keep each download's name under ${LIMITS.attachmentLabel} characters.`;
+  else if (attachments.some((a) => !FILENAME.test(a.filename))) errors.attachments = "Filenames end in .zip and use letters, numbers, spaces, dots, dashes and brackets.";
+  else if (new Set(attachments.map((a) => a.publicId)).size !== attachments.length) errors.attachments = "The same file is attached twice.";
+
   if (Object.keys(errors).length || !media) return { project: null, errors };
   return {
     errors: null,
@@ -194,6 +232,7 @@ export function checkDraft(draft: ProjectDraft, taken: string[]): Checked {
       ...(draft.featured && { featured: true }),
       ...(draft.draft && { draft: true }),
       ...(prompt && { prompt }),
+      attachments,
     },
   };
 }

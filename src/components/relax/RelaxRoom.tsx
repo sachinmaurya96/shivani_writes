@@ -204,13 +204,6 @@ export function RelaxRoom({ tracks }: { tracks: Track[] }) {
 
   return (
     <div className="relax" data-calm>
-      <HeadphonesNotice
-        open={asking}
-        onClose={(ready) => {
-          setAsking(false);
-          if (ready) start(index);
-        }}
-      />
 
       <header className="relax__head">
         <p className="relax__eyebrow">breathe out</p>
@@ -373,6 +366,14 @@ export function RelaxRoom({ tracks }: { tracks: Track[] }) {
           </div>
         </section>
       </div>
+      {/* a modal: it shows on top wherever it sits, so it comes after the page's own heading */}
+      <HeadphonesNotice
+        open={asking}
+        onClose={(ready) => {
+          setAsking(false);
+          if (ready) start(index);
+        }}
+      />
     </div>
   );
 }

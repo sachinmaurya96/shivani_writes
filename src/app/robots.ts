@@ -6,6 +6,5 @@ export default function robots(): MetadataRoute.Robots {
     // the dashboard is behind a password anyway; this just keeps it out of search results
     rules: { userAgent: "*", allow: "/", disallow: ["/dashboard", "/api/"] },
     sitemap: `${site.url}/sitemap.xml`,
-    host: site.url,
   };
 }

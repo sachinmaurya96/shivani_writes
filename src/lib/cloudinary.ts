@@ -14,8 +14,19 @@ import { cloudinaryEnv } from "./env";
  *   can't be seen by guessing its URL.
  */
 
-export const FOLDERS = { projects: "shivani-garden/projects", memories: "shivani-garden/memories" } as const;
-export const PRESETS = { image: "garden_project_image", video: "garden_project_video", memory: "garden_memory" } as const;
+export const FOLDERS = {
+  projects: "shivani-garden/projects",
+  memories: "shivani-garden/memories",
+  music: "shivani-garden/music",
+  attachments: "shivani-garden/attachments",
+} as const;
+export const PRESETS = {
+  image: "garden_project_image",
+  video: "garden_project_video",
+  memory: "garden_memory",
+  audio: "garden_track_audio",
+  attachment: "garden_attachment",
+} as const;
 
 const MB = 1024 * 1024;
 
@@ -43,6 +54,29 @@ export const PRESET_SETTINGS: Record<string, Record<string, string | boolean>> =
     unique_filename: false,
     discard_original_filename: true,
   },
+  // relaxation music: Cloudinary keeps audio as "video" resources
+  [PRESETS.audio]: {
+    unsigned: false,
+    type: "upload",
+    allowed_formats: "mp3,m4a,wav,ogg,aac,flac",
+    asset_folder: FOLDERS.music,
+    tags: "shivani-garden,music",
+    overwrite: false,
+    use_filename: false,
+    unique_filename: false,
+    discard_original_filename: true,
+  },
+  // ZIP downloads on projects, kept as "raw" files with their .zip extension in the public id
+  [PRESETS.attachment]: {
+    unsigned: false,
+    type: "upload",
+    asset_folder: FOLDERS.attachments,
+    tags: "shivani-garden,attachment",
+    overwrite: false,
+    use_filename: false,
+    unique_filename: false,
+    discard_original_filename: true,
+  },
   [PRESETS.memory]: {
     unsigned: false,
     type: "authenticated",
@@ -57,11 +91,12 @@ export const PRESET_SETTINGS: Record<string, Record<string, string | boolean>> =
 };
 
 /** The free plan's file size limits, used if the account's own can't be read. Paid plans allow more. */
-export const FREE_PLAN_LIMITS = { image: 10 * MB, video: 100 * MB };
+export const FREE_PLAN_LIMITS = { image: 10 * MB, video: 100 * MB, audio: 50 * MB, attachment: 10 * MB };
 /** The most this site asks for, whatever the plan. */
-export const APP_LIMITS = { image: 20 * MB, video: 100 * MB };
+export const APP_LIMITS = { image: 20 * MB, video: 100 * MB, audio: 50 * MB, attachment: 50 * MB };
 
-export type ResourceType = "image" | "video";
+/** "raw" is how Cloudinary keeps files it doesn't transform, like ZIPs; audio counts as "video". */
+export type ResourceType = "image" | "video" | "raw";
 export type DeliveryType = "upload" | "authenticated";
 
 /** What Cloudinary says about an asset (only the parts used here). */
@@ -75,6 +110,10 @@ export interface CloudinaryAsset {
   width: number;
   height: number;
   secure_url: string;
+  /** Audio and video, in seconds */
+  duration?: number;
+  /** True for audio-only "video" resources */
+  is_audio?: boolean;
 }
 
 /** A random, unguessable public id inside one of the folders above. */
@@ -103,9 +142,9 @@ const encodeId = (publicId: string) => publicId.split("/").map(encodeURIComponen
  * exact public id, so the browser can't put the file anywhere else. Cloudinary
  * refuses the signature after an hour.
  */
-export function uploadTicket(resourceType: ResourceType, publicId: string) {
+export function uploadTicket(resourceType: ResourceType, publicId: string, preset: string = resourceType === "video" ? PRESETS.video : resourceType === "raw" ? PRESETS.attachment : PRESETS.image) {
   const { cloud, apiKey } = cloudinaryEnv();
-  const params = { public_id: publicId, timestamp: now(), upload_preset: resourceType === "video" ? PRESETS.video : PRESETS.image };
+  const params = { public_id: publicId, timestamp: now(), upload_preset: preset };
   return {
     url: `https://api.cloudinary.com/v1_1/${cloud}/${resourceType}/upload`,
     fields: { ...params, api_key: apiKey, signature: signParams(params) },
@@ -150,6 +189,39 @@ export async function destroyAsset(resourceType: ResourceType, type: DeliveryTyp
   if (data.result !== "ok" && data.result !== "not found") throw new Error(`Cloudinary couldn't delete an asset: ${data.result}`);
 }
 
+/**
+ * A short-lived, signed address that downloads an uploaded file through
+ * Cloudinary's API, saved as `filename`. It works even while the account blocks
+ * public delivery of ZIP files (a Security setting on the free plan).
+ */
+export function signedDownloadUrl(resourceType: ResourceType, publicId: string, filename?: string, seconds = 600) {
+  const { cloud, apiKey } = cloudinaryEnv();
+  const params: Record<string, string | number> = {
+    public_id: publicId,
+    type: "upload",
+    expires_at: now() + seconds,
+    timestamp: now(),
+    ...(filename && { attachment: "true", target_filename: filename }),
+  };
+  const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])), api_key: apiKey, signature: signParams(params) });
+  return `https://api.cloudinary.com/v1_1/${cloud}/${resourceType}/download?${query}`;
+}
+
+/** The first few bytes of an uploaded file, to check what it really is. */
+export async function firstBytes(resourceType: ResourceType, publicId: string, count = 8) {
+  const res = await fetch(signedDownloadUrl(resourceType, publicId), { cache: "no-store", headers: { Range: `bytes=0-${count - 1}` } });
+  if (!res.ok || !res.body) throw new Error(`Couldn't read an upload (${res.status})`);
+  const reader = res.body.getReader();
+  const bytes: number[] = [];
+  while (bytes.length < count) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes.push(...value.slice(0, count - bytes.length));
+  }
+  await reader.cancel().catch(() => {});
+  return new Uint8Array(bytes);
+}
+
 /** Uploads a project file from the server (the import script), through the same presets as the dashboard. */
 export async function uploadProjectFile(file: Blob | string, resourceType: ResourceType, publicId: string): Promise<CloudinaryAsset> {
   return signedPost(`/${resourceType}/upload`, { public_id: publicId, timestamp: now(), upload_preset: resourceType === "video" ? PRESETS.video : PRESETS.image }, file);
@@ -182,10 +254,14 @@ export async function readUploadLimits() {
   try {
     const res = await admin("/usage");
     if (!res.ok) throw new Error(`usage ${res.status}`);
-    const { media_limits: limits } = (await res.json()) as { media_limits?: { image_max_size_bytes?: number; video_max_size_bytes?: number } };
+    const { media_limits: limits } = (await res.json()) as {
+      media_limits?: { image_max_size_bytes?: number; video_max_size_bytes?: number; raw_max_size_bytes?: number };
+    };
     return {
       image: Math.min(APP_LIMITS.image, limits?.image_max_size_bytes ?? FREE_PLAN_LIMITS.image),
       video: Math.min(APP_LIMITS.video, limits?.video_max_size_bytes ?? FREE_PLAN_LIMITS.video),
+      audio: Math.min(APP_LIMITS.audio, limits?.video_max_size_bytes ?? FREE_PLAN_LIMITS.video),
+      attachment: Math.min(APP_LIMITS.attachment, limits?.raw_max_size_bytes ?? FREE_PLAN_LIMITS.attachment),
     };
   } catch (error) {
     console.error("Couldn't read Cloudinary's upload limits; using the free plan's", error instanceof Error ? error.message : error);

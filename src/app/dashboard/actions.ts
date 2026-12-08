@@ -15,11 +15,13 @@ import {
   takenSlugs,
 } from "@/lib/content";
 import { tidyUp } from "@/lib/maintenance";
-import { MediaProblem, removeUnusedUploads, resolveMedia, uploadsOf } from "@/lib/media-store";
+import { MediaProblem, removeUnusedUploads, resolveAttachments, resolveMedia, uploadsOf } from "@/lib/media-store";
 import { deleteMemory, isMemoryId, MEMORIES_TAG, reviewMemory } from "@/lib/memory-store";
 import { checkDraft, readDraft, type DraftErrors } from "@/lib/project-draft";
 import { LIMITS, withinLimits } from "@/lib/rate-limit";
 import { isSameOrigin, visitorKey } from "@/lib/request";
+import { checkTrack } from "@/lib/track-draft";
+import { createTrack, deleteTrackRecord, isTrackId, TRACKS_TAG, updateTrackDetails } from "@/lib/tracks";
 import { uploadLimits } from "@/lib/uploads";
 
 export type LoginState = { error: string } | undefined;
@@ -34,6 +36,7 @@ function refreshProjects() {
   updateTag(PROJECTS_TAG);
   revalidatePath("/", "layout");
   revalidatePath("/sitemap.xml");
+  revalidatePath("/feed.xml");
 }
 
 function refreshWall() {
@@ -88,21 +91,28 @@ export async function saveProject(input: unknown, originalSlug: string | null): 
 
     let { project } = checked;
     try {
-      project = { ...project, media: await resolveMedia(project.media, existing?.media ?? null, await uploadLimits()) };
+      const limits = await uploadLimits();
+      project = {
+        ...project,
+        media: await resolveMedia(project.media, existing?.media ?? null, limits),
+        attachments: await resolveAttachments(project.attachments ?? [], limits),
+      };
     } catch (problem) {
       if (!(problem instanceof MediaProblem)) throw problem;
-      return { ok: false, errors: { [problem.field]: "That file didn't come through properly. Upload it again." }, message: NEEDS_A_LOOK };
+      const field = problem.field === "audio" ? "media" : problem.field;
+      const text = field === "attachments" ? "One of the ZIP files didn't come through properly. Remove it and upload it again." : "That file didn't come through properly. Upload it again.";
+      return { ok: false, errors: { [field]: text }, message: NEEDS_A_LOOK };
     }
 
     const saved = await saveProjectRecord(project, originalSlug);
     if ("failure" in saved) {
       if (saved.failure === "slug-taken") return { ok: false, errors: { slug: "Another project already uses this link." }, message: NEEDS_A_LOOK };
-      if (saved.failure === "media-unavailable") return { ok: false, errors: { media: "That file didn't come through properly. Upload it again." }, message: NEEDS_A_LOOK };
+      if (saved.failure === "media-unavailable") return { ok: false, errors: { media: "A file didn't come through properly. Upload it again." }, message: NEEDS_A_LOOK };
       return { ok: false, errors: {}, message: "This project no longer exists. It may have been deleted in another tab." };
     }
 
-    const kept = uploadsOf(project.media);
-    tidyAfter(existing ? uploadsOf(existing.media).filter((id) => !kept.includes(id)) : []);
+    const kept = uploadsOf(project);
+    tidyAfter(existing ? uploadsOf(existing).filter((id) => !kept.includes(id)) : []);
     refreshProjects();
     return { ok: true, slug: saved.slug };
   } catch (problem) {
@@ -116,7 +126,7 @@ export async function deleteProject(slug: string) {
   if (!isSlug(slug)) return;
   const removed = await deleteProjectRecord(slug);
   if (removed) {
-    tidyAfter(uploadsOf(removed.media));
+    tidyAfter(uploadsOf(removed));
     refreshProjects();
   }
   redirect("/dashboard?deleted=1");
@@ -162,4 +172,56 @@ export async function removeMemory(id: string) {
   if (!isMemoryId(id)) return;
   await deleteMemory(id);
   refreshWall();
+}
+
+/* Relaxation music */
+
+export type TrackState = { ok: true } | { ok: false; error: string };
+
+function refreshTracks() {
+  updateTag(TRACKS_TAG);
+  revalidatePath("/relax");
+}
+
+/** Adds an uploaded audio file to the relaxation room. */
+export async function addTrack(publicId: unknown, input: unknown): Promise<TrackState> {
+  if (!(await isAdminRequest())) return { ok: false, error: SIGNED_OUT };
+  if (typeof publicId !== "string") return { ok: false, error: "Upload the audio first." };
+  const checked = checkTrack(input);
+  if (!checked.details) return { ok: false, error: checked.error };
+  try {
+    const id = await createTrack(publicId, checked.details, await uploadLimits());
+    if (!id) return { ok: false, error: "That upload has expired. Choose the file again." };
+  } catch (problem) {
+    if (problem instanceof MediaProblem) return { ok: false, error: "That file isn't audio Cloudinary can play. Try an MP3, M4A, WAV, OGG, AAC or FLAC file." };
+    console.error("Adding a track failed.", problem instanceof Error ? problem.message : problem);
+    return { ok: false, error: "Saving didn't work. Wait a moment and try again." };
+  }
+  refreshTracks();
+  tidyAfter();
+  return { ok: true };
+}
+
+export async function updateTrack(id: unknown, input: unknown): Promise<TrackState> {
+  if (!(await isAdminRequest())) return { ok: false, error: SIGNED_OUT };
+  if (!isTrackId(id)) return { ok: false, error: "That track couldn't be found." };
+  const checked = checkTrack(input);
+  if (!checked.details) return { ok: false, error: checked.error };
+  try {
+    if (!(await updateTrackDetails(id, checked.details))) return { ok: false, error: "That track no longer exists." };
+  } catch (problem) {
+    console.error("Updating a track failed.", problem instanceof Error ? problem.message : problem);
+    return { ok: false, error: "Saving didn't work. Wait a moment and try again." };
+  }
+  refreshTracks();
+  return { ok: true };
+}
+
+/** Deletes a track; its audio file goes once nothing uses it. */
+export async function removeTrack(id: string) {
+  await requireAdminRequest();
+  if (!isTrackId(id)) return;
+  const upload = await deleteTrackRecord(id);
+  tidyAfter(upload ? [upload] : []);
+  refreshTracks();
 }

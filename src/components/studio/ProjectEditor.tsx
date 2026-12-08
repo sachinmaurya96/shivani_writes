@@ -7,6 +7,7 @@ import { saveProject } from "@/app/dashboard/actions";
 import { checkDraft, LIMITS, SEO, slugify, type DraftErrors, type DraftField, type ProjectDraft } from "@/lib/project-draft";
 import type { UploadLimits } from "@/lib/types";
 import { ArrowIcon, ExternalIcon, PinIcon } from "../Icons";
+import { AttachmentsField } from "./AttachmentsField";
 import { MediaField } from "./MediaField";
 import { StoryEditor } from "./StoryEditor";
 import { TagInput } from "./TagInput";
@@ -26,7 +27,7 @@ interface Props {
 }
 
 /** Where to take you when something needs fixing, top to bottom. */
-const ORDER: DraftField[] = ["title", "slug", "summary", "media", "alt", "poster", "story", "demoUrl", "githubUrl", "tags", "date", "prompt"];
+const ORDER: DraftField[] = ["title", "slug", "summary", "media", "alt", "poster", "story", "demoUrl", "githubUrl", "attachments", "tags", "date", "prompt"];
 const FOCUS: Partial<Record<DraftField, string>> = { media: "media", alt: "media", poster: "media" };
 
 const today = () => {
@@ -283,6 +284,16 @@ export function ProjectEditor({ initial, originalSlug, taken, tags, limits, site
                   onChange={(e) => set("githubUrl", e.target.value)}
                 />
               </Field>
+            </div>
+          </section>
+
+          <section className="editor__card glass glass--strong" aria-labelledby="part-downloads">
+            <h2 id="part-downloads" className="editor__title">
+              Downloads <span className="editor__optional">optional</span>
+            </h2>
+            <p className="editor__hint">Project files or a skill package people can download from the project page, as ZIP files.</p>
+            <div id="attachments" tabIndex={-1} className="editor__anchor">
+              <AttachmentsField value={draft.attachments} onChange={(a) => set("attachments", a)} maxBytes={limits.attachment} error={errors.attachments} disabled={pending} />
             </div>
           </section>
 

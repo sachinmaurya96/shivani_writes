@@ -3,29 +3,23 @@ import { JsonLd } from "@/components/JsonLd";
 import { ProjectExplorer } from "@/components/ProjectExplorer";
 import { getProjects } from "@/lib/content";
 import { absoluteUrl } from "@/lib/format";
+import { breadcrumbs, DEFAULT_SHARE_IMAGE, pageMetadata, PERSON_ID, WEBSITE_ID } from "@/lib/seo";
 import { site } from "@/lib/site";
 
 export const revalidate = 3600;
 
-const description = `Projects ${site.name} has built with AI: living scenes, playful tools and interactive experiments, each with a live demo, its code and the prompt that made it.`;
+const description = "Projects I have built with AI: living scenes, playful tools and interactive experiments, each with a live demo, its code and the prompt that made it.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const [newest] = await getProjects();
   const cover = newest && (newest.media.type === "video" ? newest.media.poster : newest.media.src);
-  return {
+  return pageMetadata({
     title: "Projects",
+    socialTitle: `Projects · ${site.name}`,
     description,
-    alternates: { canonical: "/projects" },
-    openGraph: {
-      type: "website",
-      url: "/projects",
-      siteName: site.name,
-      title: `Projects · ${site.name}`,
-      description,
-      images: cover ? [{ url: cover, width: newest.media.width, height: newest.media.height, alt: newest.media.alt }] : undefined,
-    },
-    twitter: { card: "summary_large_image", title: `Projects · ${site.name}`, description, images: cover ? [cover] : undefined },
-  };
+    path: "/projects",
+    image: cover ? { url: cover, width: newest.media.width, height: newest.media.height, alt: newest.media.alt } : DEFAULT_SHARE_IMAGE,
+  });
 }
 
 export default async function ProjectsPage() {
@@ -35,20 +29,28 @@ export default async function ProjectsPage() {
       <JsonLd
         data={{
           "@context": "https://schema.org",
-          "@type": "CollectionPage",
-          name: `Projects · ${site.name}`,
-          description,
-          url: absoluteUrl("/projects"),
-          author: { "@type": "Person", name: site.name, url: site.url },
-          mainEntity: {
-            "@type": "ItemList",
-            itemListElement: projects.map((p, i) => ({
-              "@type": "ListItem",
-              position: i + 1,
-              name: p.title,
-              url: absoluteUrl(`/projects/${p.slug}`),
-            })),
-          },
+          "@graph": [
+            {
+              "@type": "CollectionPage",
+              name: `Projects · ${site.name}`,
+              description,
+              url: absoluteUrl("/projects"),
+              inLanguage: "en",
+              isPartOf: { "@id": WEBSITE_ID },
+              author: { "@type": "Person", "@id": PERSON_ID, name: site.name, url: site.url },
+              mainEntity: {
+                "@type": "ItemList",
+                numberOfItems: projects.length,
+                itemListElement: projects.map((p, i) => ({
+                  "@type": "ListItem",
+                  position: i + 1,
+                  name: p.title,
+                  url: absoluteUrl(`/projects/${p.slug}`),
+                })),
+              },
+            },
+            breadcrumbs([{ name: "Projects", path: "/projects" }]),
+          ],
         }}
       />
       <header className="garden-head">

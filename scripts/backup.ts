@@ -13,7 +13,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { db } from "../src/lib/db";
 
-const TABLES = ["projects", "media_assets", "memories"] as const;
+const TABLES = ["projects", "project_attachments", "tracks", "media_assets", "memories"] as const;
 const PAGE = 1000;
 
 async function dump(table: string) {

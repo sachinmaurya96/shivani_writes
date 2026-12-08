@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/JsonLd";
 import { ProjectFrame } from "@/components/ProjectFrame";
 import { ProjectLinks } from "@/components/ProjectLinks";
+import { ProjectDownloads } from "@/components/ProjectDownloads";
 import { ProjectStory } from "@/components/ProjectStory";
 import { PromptCard } from "@/components/PromptCard";
 import { ReadingProgress } from "@/components/ReadingProgress";
 import { ShareButton } from "@/components/ShareButton";
 import { getProject, getProjects } from "@/lib/content";
 import { absoluteUrl, formatDate } from "@/lib/format";
+import { breadcrumbs, pageMetadata, PERSON_ID, WEBSITE_ID } from "@/lib/seo";
 import { site } from "@/lib/site";
 import type { Project } from "@/lib/types";
 
@@ -31,27 +33,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const project = await getProject(slug);
   if (!project) return { title: "Not found" };
   const { media } = project;
-  const url = `/projects/${project.slug}`;
-  const image = { url: coverOf(project), width: media.width, height: media.height, alt: media.alt };
   return {
-    title: project.title,
-    description: project.summary,
-    keywords: project.tags,
-    alternates: { canonical: url },
-    openGraph: {
-      type: "article",
-      url,
-      siteName: site.name,
+    ...pageMetadata({
       title: project.title,
       description: project.summary,
+      path: `/projects/${project.slug}`,
+      image: { url: coverOf(project), width: media.width, height: media.height, alt: media.alt },
+      type: "article",
       publishedTime: project.date,
-      authors: [site.name],
+      modifiedTime: project.updatedAt,
       tags: project.tags,
-      images: [image],
       // unlike images, video URLs aren't resolved against metadataBase
       videos: media.type === "video" ? [{ url: absoluteUrl(media.src), width: media.width, height: media.height, type: videoType(media.src) }] : undefined,
-    },
-    twitter: { card: "summary_large_image", title: project.title, description: project.summary, images: [image.url] },
+    }),
+    keywords: project.tags,
   };
 }
 
@@ -71,10 +66,15 @@ function structuredData(project: Project) {
         abstract: project.description.join(" "),
         url,
         image: absoluteUrl(coverOf(project)),
+        thumbnailUrl: absoluteUrl(coverOf(project)),
         datePublished: project.date,
+        ...(project.updatedAt && { dateModified: project.updatedAt }),
+        mainEntityOfPage: url,
+        isPartOf: { "@id": WEBSITE_ID },
         keywords: project.tags.join(", "),
         inLanguage: "en",
-        author: { "@type": "Person", name: site.name, url: site.url },
+        author: { "@type": "Person", "@id": PERSON_ID, name: site.name, url: site.url },
+        publisher: { "@id": PERSON_ID },
         ...(project.githubUrl && { codeRepository: project.githubUrl }),
         ...(project.demoUrl && { workExample: { "@type": "WebPage", url: absoluteUrl(project.demoUrl) } }),
         ...(media.type === "video" && {
@@ -85,17 +85,16 @@ function structuredData(project: Project) {
             thumbnailUrl: absoluteUrl(media.poster),
             contentUrl: absoluteUrl(media.src),
             uploadDate: project.date,
+            encodingFormat: videoType(media.src),
+            width: media.width,
+            height: media.height,
           },
         }),
       },
-      {
-        "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Home", item: site.url },
-          { "@type": "ListItem", position: 2, name: "Projects", item: absoluteUrl("/projects") },
-          { "@type": "ListItem", position: 3, name: project.title, item: url },
-        ],
-      },
+      breadcrumbs([
+        { name: "Projects", path: "/projects" },
+        { name: project.title, path: `/projects/${project.slug}` },
+      ]),
     ],
   };
 }
@@ -163,6 +162,8 @@ export default async function ProjectPage({ params }: Props) {
               </p>
             </aside>
           </div>
+
+          <ProjectDownloads project={project} />
 
           {project.prompt && <PromptCard prompt={project.prompt} />}
         </article>

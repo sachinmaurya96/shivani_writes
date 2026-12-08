@@ -10,11 +10,10 @@ import { ProjectLinks } from "@/components/ProjectLinks";
 import { SocialLinks } from "@/components/SocialLinks";
 import { getFeaturedProject, getProjects } from "@/lib/content";
 import { absoluteUrl, formatDate } from "@/lib/format";
+import { DEFAULT_SHARE_IMAGE, pageMetadata, PERSON_ID, WEBSITE_ID } from "@/lib/seo";
 import { site, socials } from "@/lib/site";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-};
+export const metadata: Metadata = pageMetadata({ description: site.description, path: "/", image: DEFAULT_SHARE_IMAGE });
 
 // refreshed the moment a project changes in the dashboard; hourly as a safety net
 export const revalidate = 3600;
@@ -31,20 +30,36 @@ export default async function Home() {
           "@graph": [
             {
               "@type": "Person",
-              "@id": `${site.url}#person`,
+              "@id": PERSON_ID,
               name: site.name,
+              givenName: site.firstName,
+              familyName: site.lastName,
               url: site.url,
               image: absoluteUrl(site.portrait),
               description: site.description,
+              knowsAbout: site.keywords,
               sameAs: socials.map((s) => s.url),
             },
             {
               "@type": "WebSite",
+              "@id": WEBSITE_ID,
               name: site.name,
               url: site.url,
               description: site.description,
               inLanguage: "en",
-              author: { "@id": `${site.url}#person` },
+              author: { "@id": PERSON_ID },
+              publisher: { "@id": PERSON_ID },
+            },
+            {
+              "@type": "WebPage",
+              "@id": `${site.url}#home`,
+              url: site.url,
+              name: `${site.name} · Projects made with AI`,
+              description: site.description,
+              isPartOf: { "@id": WEBSITE_ID },
+              about: { "@id": PERSON_ID },
+              primaryImageOfPage: absoluteUrl(DEFAULT_SHARE_IMAGE.url),
+              inLanguage: "en",
             },
           ],
         }}

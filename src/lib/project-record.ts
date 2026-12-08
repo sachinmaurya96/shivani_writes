@@ -27,5 +27,6 @@ export function toRecord(project: Project) {
     prompt: project.prompt ?? null,
     status: project.draft ? "draft" : "published",
     featured: project.featured ?? false,
+    attachments: (project.attachments ?? []).map((a) => ({ public_id: a.publicId, label: a.label, filename: a.filename, bytes: a.bytes, src: a.src })),
   };
 }

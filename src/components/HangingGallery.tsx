@@ -167,6 +167,8 @@ export function HangingGallery({ projects }: { projects: Project[] }) {
                     <span className="ema__scene" style={scene} />
                   </span>
                   {project.media.type === "video" && <span className="ema__tag">video</span>}
+                  {/* the same link as the title; this gives it words for search engines */}
+                  <span className="sr-only">{project.title}</span>
                 </Link>
                 <h3 className="ema__title">
                   <Link href={href}>{project.title}</Link>

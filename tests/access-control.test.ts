@@ -31,6 +31,7 @@ const actions = await import("@/app/dashboard/actions");
 const upload = await import("@/app/api/dashboard/upload/route");
 const photo = await import("@/app/api/dashboard/memories/[id]/photo/route");
 const memories = await import("@/app/api/memories/route");
+const download = await import("@/app/projects/[slug]/download/[id]/route");
 const ID = "7b0e6a52-41b9-4c0b-9a0e-3d5f2a1b9c11";
 
 const signedIn = () => (request.cookie = createSessionToken());
@@ -62,6 +63,12 @@ describe("dashboard actions when signed out", () => {
     await redirectsToLogin(() => actions.approveMemory(ID));
     await redirectsToLogin(() => actions.rejectMemory(ID));
     await redirectsToLogin(() => actions.removeMemory(ID));
+    await redirectsToLogin(() => actions.removeTrack(ID));
+  });
+
+  it("refuse to add or edit relaxation tracks", async () => {
+    expect(await actions.addTrack("shivani-garden/music/abc", { title: "Rain" })).toMatchObject({ ok: false, error: expect.stringMatching(/signed out/) });
+    expect(await actions.updateTrack(ID, { title: "Rain" })).toMatchObject({ ok: false, error: expect.stringMatching(/signed out/) });
   });
 
   it("refuse a forged session cookie", async () => {
@@ -143,6 +150,16 @@ describe("upload route", () => {
     expect((await ask({ purpose: "avatar", type: "image/webp", bytes: 10 })).status).toBe(400);
   });
 
+  it("only takes audio for tracks and ZIPs for attachments, within their limits", async () => {
+    signedIn();
+    const ask = (body: unknown) => upload.POST(post("/api/dashboard/upload", body, sameSite()));
+    expect((await ask({ purpose: "audio", type: "video/mp4", name: "a.mp4", bytes: 10 })).status).toBe(415);
+    expect((await ask({ purpose: "audio", type: "audio/mpeg", name: "a.mp3", bytes: 51 * 1024 * 1024 })).status).toBe(413);
+    expect((await ask({ purpose: "attachment", type: "application/zip", name: "a.rar", bytes: 10 })).status).toBe(415);
+    expect((await ask({ purpose: "attachment", type: "application/x-msdownload", name: "a.zip", bytes: 10 })).status).toBe(415);
+    expect((await ask({ purpose: "attachment", type: "application/zip", name: "a.zip", bytes: 11 * 1024 * 1024 })).status).toBe(413);
+  });
+
   it("only lets go of uploads in the site's own folder", async () => {
     signedIn();
     const del = (publicId: string) =>
@@ -151,6 +168,16 @@ describe("upload route", () => {
     expect((await del("shivani-garden/memories/abc")).status).toBe(400);
   });
 
+  afterEachCheckNothingReached();
+});
+
+describe("ZIP download route", () => {
+  it("turns away malformed addresses before looking anything up", async () => {
+    for (const [slug, id] of [["koi", "not-an-id"], ["../etc", ID], ["Koi Pond", ID]]) {
+      const res = await download.GET(new Request("https://garden.test/x"), { params: Promise.resolve({ slug, id }) });
+      expect(res.status).toBe(404);
+    }
+  });
   afterEachCheckNothingReached();
 });
 

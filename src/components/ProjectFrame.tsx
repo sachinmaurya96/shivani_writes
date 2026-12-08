@@ -3,7 +3,7 @@ import { absoluteUrl } from "@/lib/format";
 import type { Project } from "@/lib/types";
 import { BlossomIcon } from "./Icons";
 
-/** "shivanimaurya.com/memory" from a demo link, for the little address bar. */
+/** "shivani-writes.browserailab.com/memory" from a demo link, for the little address bar. */
 function address(project: Project) {
   const url = new URL(absoluteUrl(project.demoUrl ?? `/projects/${project.slug}`));
   return `${url.host}${url.pathname === "/" ? "" : url.pathname}`;

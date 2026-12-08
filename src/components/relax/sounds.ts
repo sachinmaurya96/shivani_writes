@@ -337,6 +337,8 @@ export class RelaxAudio {
     this.fileGain = ctx.createGain();
     this.fileGain.gain.value = 0;
     this.element.preload = "auto";
+    // uploaded music comes from Cloudinary: without CORS, Web Audio would only hear silence from it
+    this.element.crossOrigin = "anonymous";
     ctx.createMediaElementSource(this.element).connect(this.fileGain).connect(this.bus);
     this.element.addEventListener("ended", () => this.end());
   }

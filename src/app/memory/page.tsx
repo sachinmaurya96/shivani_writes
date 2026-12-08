@@ -1,28 +1,20 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/JsonLd";
 import { MemoryBooth } from "@/components/memory/MemoryBooth";
+import { absoluteUrl } from "@/lib/format";
 import { getWall } from "@/lib/memory-store";
-import { site } from "@/lib/site";
+import { breadcrumbs, pageMetadata, WEBSITE_ID } from "@/lib/seo";
 import type { WallPage } from "@/lib/types";
 
 // the wall also refreshes the moment a print is approved or removed in the dashboard
 export const revalidate = 300;
 
-const description = "A little photo booth in the garden: take a photo, frame it in flowers, write a few good words and keep it.";
+const description = "A little photo booth in the garden: take a photo, frame it in sakura, wisteria or maple, write a few good words, then keep it or pin it to the memory wall.";
 
-export const metadata: Metadata = {
-  title: "Create a beautiful memory",
-  description,
-  alternates: { canonical: "/memory" },
-  openGraph: {
-    type: "website",
-    url: "/memory",
-    siteName: site.name,
-    title: "Create a beautiful memory",
-    description,
-    images: [{ url: "/projects/memory-booth.webp", width: 1600, height: 1000, alt: "A pink instant camera beside a board with a flower-framed print" }],
-  },
-  twitter: { card: "summary_large_image", title: "Create a beautiful memory", description, images: ["/projects/memory-booth.webp"] },
-};
+const title = "Create a beautiful memory";
+const image = { url: "/projects/memory-booth.webp", width: 1600, height: 1000, alt: "A pink instant camera beside a board with a flower-framed print" };
+
+export const metadata: Metadata = pageMetadata({ title, description, path: "/memory", image });
 
 /** The newest approved prints, or null if the wall can't be reached (the page says so, and the booth still works). */
 async function firstPage(): Promise<WallPage | null> {
@@ -38,6 +30,23 @@ export default async function MemoryPage() {
   const wall = await firstPage();
   return (
     <div className="page page--top memory">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "WebPage",
+              name: title,
+              description,
+              url: absoluteUrl("/memory"),
+              image: absoluteUrl(image.url),
+              inLanguage: "en",
+              isPartOf: { "@id": WEBSITE_ID },
+            },
+            breadcrumbs([{ name: title, path: "/memory" }]),
+          ],
+        }}
+      />
       <header className="garden-head memory__head">
         <p className="garden-head__eyebrow">a little photo booth in the garden</p>
         <h1 className="garden-head__title">

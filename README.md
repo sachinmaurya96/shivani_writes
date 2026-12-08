@@ -40,6 +40,8 @@ Open **`/dashboard`** and sign in with `ADMIN_PASSWORD`. From there you can:
 - **Pin** one project under "My latest work" on the home page. With nothing pinned, the newest project is shown.
 - **Edit, unpublish or delete** any project from the list. Deleting, or replacing a picture, also deletes the uploads nothing uses any more.
 - **Look after the memory wall** under **Memories**: prints visitors send wait there until you approve them (see below).
+- **Attach downloads** (optional) in the editor's **Downloads** section: ZIP files such as project files or a skill package, several per project (up to 10, each up to 10 MB on the free plan). Give each a link name and the filename it saves as; the project page lists them as "Download …" links with their size. Remove one and its file is deleted once nothing uses it.
+- **Add relaxation music** under **Music**: upload an audio file (MP3, M4A, WAV, OGG, AAC or FLAC, up to 50 MB), give it a title and an optional description, and it plays first in the relaxation room, before the night sounds. Each track has a player to listen, Edit for its title and description, and Delete.
 - **See how it will look** in a Google result and as a shared link, with character counts for the title and summary.
 
 ⌘S / Ctrl+S saves without leaving the editor. Every page of the site refreshes as soon as you save.
@@ -67,7 +69,7 @@ Opened from the "Give me relaxation" button on the home page. It greets every vi
 
 ### Adding your music
 
-Put the file in `public/audio/` and add it to the list in `src/lib/relax.ts`:
+Upload it in the dashboard under **Music** (see above): it's stored in Cloudinary and joins the playlist straight away. To ship a track with the site instead, put the file in `public/audio/` and add it to the list in `src/lib/relax.ts`:
 
 ```ts
 { id: "my-song", kind: "file", src: "/audio/my-song.mp3", title: "My song", subtitle: "Piano · Artist", duration: 180 },
@@ -126,10 +128,15 @@ Put the file in `public/audio/` and add it to the list in `src/lib/relax.ts`:
 
 ## SEO
 
-- Every page has its own title, description and canonical URL, plus Open Graph and Twitter cards. Project pages use their cover as the preview image, and video projects also announce the video.
-- Structured data (JSON-LD): Person and WebSite on the home page, ProfilePage on about, CollectionPage with an ItemList on `/projects`, and on each project a CreativeWork / SoftwareSourceCode (with its repository, demo and video) plus breadcrumbs.
-- `/sitemap.xml` lists every published project with its images and videos; `/robots.txt` points to it and keeps `/dashboard` out of search.
-- Pages are prerendered as static HTML, refreshed the moment you save in the dashboard (and hourly as a safety net). Drafts never reach these pages, the sitemap or the metadata.
+- Every page has its own title (under 60 characters), description (under 160), canonical URL, and full Open Graph and Twitter cards, built by one helper (`src/lib/seo.ts`) so none is ever half filled in. The home and about pages have branded 1200×630 share images (`public/images/og/`); project pages use their cover, and video projects also announce the video with its type.
+- Structured data (JSON-LD) on every public page: Person, WebSite and WebPage on the home page, ProfilePage on about, CollectionPage with an ItemList on `/projects`, a CreativeWork / SoftwareSourceCode on each project (published and modified dates, repository, demo, video), WebPage on the memory and relaxation pages, and breadcrumbs everywhere. Pages refer to one Person and one WebSite by `@id`.
+- `/sitemap.xml` lists every published page, with each project's last-edited date, images and videos. `/robots.txt` points to it and keeps `/dashboard` and `/api/` out of search, which also send `X-Robots-Tag: noindex`. The 404 page is `noindex` with its own title.
+- `/feed.xml` is an RSS feed of published projects, linked from every page's head for feed readers.
+- `manifest.webmanifest`, the petal favicon (`icon.svg`), an Apple touch icon and 192/512px icons for phones' home screens.
+- Every image has alt text, every page has one `<h1>`, and the HTML language is set.
+- Pages are prerendered as static HTML, refreshed the moment you save in the dashboard (and hourly as a safety net). Drafts never reach these pages, the sitemap, the feed or the metadata.
+
+**After you deploy:** add the site to [Google Search Console](https://search.google.com/search-console) and [Bing Webmaster Tools](https://www.bing.com/webmasters), put their verification codes in `GOOGLE_SITE_VERIFICATION` / `BING_SITE_VERIFICATION` (see `.env.example`), redeploy, then submit `https://<your domain>/sitemap.xml` in both. The site's address is `https://shivani-writes.browserailab.com` (in `src/lib/site.ts`; `NEXT_PUBLIC_SITE_URL` overrides it), so canonical URLs, the sitemap and share links all use it. In Vercel → Settings → Domains, set `shivani-writes.vercel.app` to **redirect** (308) to it, so there's only one address for each page.
 
 ---
 
@@ -277,7 +284,7 @@ Put the new image in `public/images/garden/` and update `src/lib/garden-art.ts` 
 ### 1. Supabase (the database)
 
 1. Create a project at [supabase.com](https://supabase.com) (the free plan is enough).
-2. Open **SQL Editor → New query**, paste the whole of `supabase/migrations/20261207120000_backend.sql`, and press **Run**. It creates the tables (`projects`, `media_assets`, `memories`, `rate_limits`), the functions the server calls, and the access rules. New migrations will be added as new files in the same folder; run each one once, in name order. (With the Supabase CLI linked to the project, `supabase db push` does the same.)
+2. Open **SQL Editor → New query**, paste the whole of `supabase/migrations/20261207120000_backend.sql`, and press **Run**. Then do the same with `20261208120000_music_and_attachments.sql` (relaxation music and ZIP downloads); until it's run, the site works without those two features and the Music page says what to do. It creates the tables (`projects`, `media_assets`, `memories`, `rate_limits`), the functions the server calls, and the access rules. New migrations will be added as new files in the same folder; run each one once, in name order. (With the Supabase CLI linked to the project, `supabase db push` does the same.)
 3. From **Settings → API**, copy the project URL into `SUPABASE_URL` and the **secret** key (`sb_secret_…`) into `SUPABASE_SECRET_KEY`.
 4. Run `npm run doctor`. It confirms every table has row level security on and that the public API roles can't read, write or call anything.
 
@@ -286,13 +293,17 @@ How it's protected: only the website's server talks to the database, with the se
 ### 2. Cloudinary (pictures, videos, memory photos)
 
 1. Copy **Cloud name**, **API key** and **API secret** from Cloudinary's **Settings → API Keys** into `.env.local`.
-2. Run `npm run setup:cloudinary`. It creates three **signed** upload presets (nothing can upload through them without a signature from your server):
+2. Run `npm run setup:cloudinary`. It creates five **signed** upload presets (nothing can upload through them without a signature from your server):
 
 | Preset | Allows | Stored as |
 | --- | --- | --- |
 | `garden_project_image` | jpg, png, webp, avif, gif | public, in `shivani-garden/projects`, no overwriting |
 | `garden_project_video` | mp4, webm | public, in `shivani-garden/projects`, no overwriting |
 | `garden_memory` | jpg | **authenticated** (private), in `shivani-garden/memories` |
+| `garden_track_audio` | mp3, m4a, wav, ogg, aac, flac | public "video" resources (how Cloudinary keeps audio), in `shivani-garden/music` |
+| `garden_attachment` | ZIP files (checked by the server) | public "raw" files whose public id keeps `.zip`, in `shivani-garden/attachments` |
+
+ZIP downloads go through `/projects/<slug>/download/<id>`, which only serves attachments of published projects and sends the visitor to a signed Cloudinary download that lasts ten minutes and saves under the chosen filename. That works even though Cloudinary blocks public delivery of ZIP (and PDF) files by default, so you **don't** need to turn on *Settings → Security → "Allow delivery of PDF and ZIP files"*. Turn it on only if you want the files' plain Cloudinary addresses to open directly too. The server also checks every ZIP really is one (by its first bytes) before a project can use it.
 
 Every upload's exact destination is signed by the server, which records it first (`media_assets`) and checks the file with Cloudinary (format, size, kind) before a project can use it; the dashboard never trusts an address the browser sends. Unused uploads (replaced, never saved, or left by a deleted project) are deleted automatically, but only files the site recorded inside `shivani-garden/`, and never one another project still uses. Pictures that ship with the site (`public/projects/`) and anything else in your Cloudinary account are never touched.
 
@@ -339,4 +350,4 @@ On Vercel no `vercel.json` is needed: it detects Next.js and builds it as is.
 
 Running more than one server outside Vercel? Set `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` to the same value on each (see the Next.js docs), and make sure your proxy sets `x-forwarded-for`, which the rate limits use.
 
-The camera on the memory page needs https, which Vercel provides.
+The camera on the memory page needs https, which Vercel provides. Browsers only open a camera on https pages or on `localhost`, so on a phone, test it on the deployed site: over your Wi-Fi address (like `http://192.168.1.3:3000`) the page explains that the camera is closed and offers "Choose a photo" instead.

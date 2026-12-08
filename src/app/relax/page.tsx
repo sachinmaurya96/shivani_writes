@@ -3,36 +3,51 @@ import { JsonLd } from "@/components/JsonLd";
 import { RelaxRoom } from "@/components/relax/RelaxRoom";
 import { absoluteUrl } from "@/lib/format";
 import { relaxTracks } from "@/lib/relax";
-import { site } from "@/lib/site";
+import { breadcrumbs, pageMetadata, WEBSITE_ID } from "@/lib/seo";
+import { getRelaxTracks } from "@/lib/tracks";
+
+// refreshed the moment a track changes in the dashboard; hourly as a safety net
+export const revalidate = 3600;
 
 const title = "Give me relaxation";
 const description =
   "Lie back under the stars with soft piano and night sounds made live in your browser, playing on a record where the meadow breathes and stars fall.";
 const image = { url: "/images/relax/night-meadow.webp", width: 1254, height: 1254, alt: "A boy and his cat lying under a tree, watching a sky full of stars" };
 
-export const metadata: Metadata = {
-  title,
-  description,
-  alternates: { canonical: "/relax" },
-  openGraph: { type: "website", url: "/relax", siteName: site.name, title, description, images: [image] },
-  twitter: { card: "summary_large_image", title, description, images: [image.url] },
-};
+export const metadata: Metadata = pageMetadata({ title, description, path: "/relax", image });
 
-export default function RelaxPage() {
+/** Your uploaded music first, then the built-in track and night sounds (which play even if the database can't be reached). */
+async function playlist() {
+  try {
+    return [...(await getRelaxTracks()), ...relaxTracks];
+  } catch (problem) {
+    console.error("The uploaded tracks couldn't load.", problem instanceof Error ? problem.message : problem);
+    return relaxTracks;
+  }
+}
+
+export default async function RelaxPage() {
+  const tracks = await playlist();
   return (
     <>
       <JsonLd
         data={{
           "@context": "https://schema.org",
-          "@type": "WebPage",
-          name: title,
-          description,
-          url: absoluteUrl("/relax"),
-          image: absoluteUrl(image.url),
-          isPartOf: { "@type": "WebSite", name: site.name, url: site.url },
+          "@graph": [
+            {
+              "@type": "WebPage",
+              name: title,
+              description,
+              url: absoluteUrl("/relax"),
+              image: absoluteUrl(image.url),
+              inLanguage: "en",
+              isPartOf: { "@id": WEBSITE_ID },
+            },
+            breadcrumbs([{ name: title, path: "/relax" }]),
+          ],
         }}
       />
-      <RelaxRoom tracks={relaxTracks} />
+      <RelaxRoom tracks={tracks} />
     </>
   );
 }

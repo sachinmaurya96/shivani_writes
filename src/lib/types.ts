@@ -6,10 +6,28 @@ export type ProjectMedia =
   | { type: "image"; src: string; alt: string; width: number; height: number; publicId?: string }
   | { type: "video"; src: string; poster: string; alt: string; width: number; height: number; publicId?: string; posterPublicId?: string };
 
-/** The largest picture and video the dashboard can upload, in bytes (from the Cloudinary account). */
+/** The largest files the dashboard can upload, in bytes (from the Cloudinary account). */
 export interface UploadLimits {
   image: number;
   video: number;
+  /** A relaxation track */
+  audio: number;
+  /** A ZIP download on a project */
+  attachment: number;
+}
+
+/** A ZIP file offered for download on a project page. */
+export interface ProjectAttachment {
+  /** The saved attachment's id (absent until the project is saved) */
+  id?: string;
+  /** The Cloudinary public id, ending in .zip */
+  publicId: string;
+  src: string;
+  /** What the download link says, e.g. "Skill package" */
+  label: string;
+  /** The name the file is saved as, ending in .zip */
+  filename: string;
+  bytes: number;
 }
 
 /** Inline styling inside the story: bold, italic and links. */
@@ -51,6 +69,10 @@ export interface Project {
   prompt?: string;
   /** Saved in the dashboard but not on the site yet */
   draft?: boolean;
+  /** When it was last edited (from the database), for the sitemap and search engines */
+  updatedAt?: string;
+  /** ZIP files to download (project files, skill packages) */
+  attachments?: ProjectAttachment[];
 }
 
 /** The flower frame around a memory print. */

@@ -93,12 +93,15 @@ export function HomeMusic() {
       save();
     };
 
-    const onInteraction = (event: MouseEvent | KeyboardEvent) => {
+    // Browsers only allow sound after the visitor's first touch, click or key press, so the music
+    // starts on the very first one (the press itself, not its release) when autoplay was refused.
+    const onInteraction = (event: Event) => {
       if (!event.isTrusted) return;
       if (event.target instanceof Node && control.current?.contains(event.target)) return;
-      if (event instanceof KeyboardEvent && event.key !== "Enter" && event.key !== " ") return;
+      if (event instanceof KeyboardEvent && ["Shift", "Control", "Alt", "Meta", "Tab", "Escape"].includes(event.key)) return;
       void start();
     };
+    const GESTURES = ["pointerdown", "touchend", "click", "keydown"] as const;
     const onVisibility = () => {
       if (document.hidden) pause();
       else void start();
@@ -108,8 +111,7 @@ export function HomeMusic() {
       setUnavailable(true);
     };
 
-    document.addEventListener("click", onInteraction);
-    document.addEventListener("keydown", onInteraction);
+    for (const gesture of GESTURES) document.addEventListener(gesture, onInteraction, { capture: true, passive: true });
     document.addEventListener("visibilitychange", onVisibility);
     audio.addEventListener("error", onError);
     void start();
@@ -118,8 +120,7 @@ export function HomeMusic() {
       disposed = true;
       attempt++;
       toggle.current = () => {};
-      document.removeEventListener("click", onInteraction);
-      document.removeEventListener("keydown", onInteraction);
+      for (const gesture of GESTURES) document.removeEventListener(gesture, onInteraction, { capture: true });
       document.removeEventListener("visibilitychange", onVisibility);
       audio.removeEventListener("error", onError);
       audio.pause();
