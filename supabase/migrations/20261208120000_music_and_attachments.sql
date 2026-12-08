@@ -1,19 +1,20 @@
 -- Relaxation music uploaded from the dashboard, and ZIP downloads attached to projects.
--- Run once, after 20261207120000_backend.sql.
+-- Run after 20261207120000_backend.sql. Safe to run again: it finishes whatever a
+-- partial run left out.
 
 -- ---------------------------------------------------------------------------
 -- Uploads can now also be audio (Cloudinary "video" resources) and ZIP files ("raw")
 -- ---------------------------------------------------------------------------
 
-alter table public.media_assets drop constraint media_assets_resource_type_check;
+alter table public.media_assets drop constraint if exists media_assets_resource_type_check;
 alter table public.media_assets add constraint media_assets_resource_type_check check (resource_type in ('image', 'video', 'raw'));
 
-alter table public.media_assets drop constraint media_assets_purpose_check;
+alter table public.media_assets drop constraint if exists media_assets_purpose_check;
 -- 'audio' is a relaxation track, 'attachment' a ZIP download on a project
 alter table public.media_assets add constraint media_assets_purpose_check check (purpose in ('media', 'poster', 'audio', 'attachment'));
 
 -- audio and ZIP files have no width or height
-alter table public.media_assets drop constraint media_assets_checked;
+alter table public.media_assets drop constraint if exists media_assets_checked;
 alter table public.media_assets add constraint media_assets_checked check (
   status <> 'ready'
   or (
@@ -22,16 +23,18 @@ alter table public.media_assets add constraint media_assets_checked check (
   )
 );
 
+alter table public.media_assets drop constraint if exists media_assets_audio_is_video;
 alter table public.media_assets add constraint media_assets_audio_is_video check (purpose <> 'audio' or resource_type = 'video');
+alter table public.media_assets drop constraint if exists media_assets_attachment_is_raw;
 alter table public.media_assets add constraint media_assets_attachment_is_raw check (purpose <> 'attachment' or resource_type = 'raw');
 -- audio length, in seconds
-alter table public.media_assets add column duration numeric check (duration >= 0);
+alter table public.media_assets add column if not exists duration numeric check (duration >= 0);
 
 -- ---------------------------------------------------------------------------
 -- Relaxation tracks
 -- ---------------------------------------------------------------------------
 
-create table public.tracks (
+create table if not exists public.tracks (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 1 and 90),
   description text check (description is null or char_length(description) between 1 and 240),
@@ -46,8 +49,9 @@ create table public.tracks (
   updated_at timestamptz not null default now()
 );
 
-create index tracks_order on public.tracks (position, created_at);
-create index tracks_audio on public.tracks (audio_public_id);
+create index if not exists tracks_order on public.tracks (position, created_at);
+create index if not exists tracks_audio on public.tracks (audio_public_id);
+drop trigger if exists tracks_updated_at on public.tracks;
 create trigger tracks_updated_at before update on public.tracks for each row execute function public.set_updated_at();
 
 comment on table public.tracks is 'Music uploaded from the dashboard for the relaxation room (/relax).';
@@ -56,7 +60,7 @@ comment on table public.tracks is 'Music uploaded from the dashboard for the rel
 -- ZIP downloads on projects
 -- ---------------------------------------------------------------------------
 
-create table public.project_attachments (
+create table if not exists public.project_attachments (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references public.projects (id) on delete cascade,
   position integer not null default 0,
@@ -72,8 +76,8 @@ create table public.project_attachments (
   unique (project_id, public_id)
 );
 
-create index project_attachments_project on public.project_attachments (project_id, position);
-create index project_attachments_asset on public.project_attachments (public_id);
+create index if not exists project_attachments_project on public.project_attachments (project_id, position);
+create index if not exists project_attachments_asset on public.project_attachments (public_id);
 
 comment on table public.project_attachments is 'ZIP files (project files, skill packages) offered for download on a project page.';
 
@@ -183,7 +187,7 @@ end;
 $$;
 
 -- Adds a track for an upload, locking the upload so the clean-up can't take it meanwhile.
-create function public.add_track(p_track jsonb)
+create or replace function public.add_track(p_track jsonb)
 returns uuid
 language plpgsql
 security invoker
@@ -287,7 +291,9 @@ $$;
 
 alter table public.tracks enable row level security;
 alter table public.project_attachments enable row level security;
+drop policy if exists "no public access" on public.tracks;
 create policy "no public access" on public.tracks as restrictive for all to anon, authenticated using (false) with check (false);
+drop policy if exists "no public access" on public.project_attachments;
 create policy "no public access" on public.project_attachments as restrictive for all to anon, authenticated using (false) with check (false);
 
 revoke all on table public.tracks, public.project_attachments from public, anon, authenticated;
@@ -302,3 +308,6 @@ revoke all on function public.backend_security_report() from public, anon, authe
 grant execute on function public.save_project(text, jsonb) to service_role;
 grant execute on function public.claim_unused_media(text[], integer) to service_role;
 grant execute on function public.backend_security_report() to service_role;
+
+-- let the API see the new tables and functions right away
+notify pgrst, 'reload schema';

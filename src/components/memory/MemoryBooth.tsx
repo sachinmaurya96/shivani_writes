@@ -11,7 +11,7 @@ import { MemoryWall } from "./MemoryWall";
 import { PrintFace } from "./PrintFace";
 import { ShareDialog } from "./ShareDialog";
 
-type Lens = "closed" | "opening" | "open" | "blocked" | "missing" | "insecure";
+type Lens = "closed" | "opening" | "open" | "blocked" | "busy" | "missing" | "insecure" | "in-app";
 
 interface Pinned extends Memory {
   /** 0..1 across and down the free space on the board */
@@ -27,10 +27,17 @@ const LENS_NOTES: Record<Lens, string> = {
   closed: "Open the camera to begin. Nothing leaves this device unless you send it to the memory wall.",
   opening: "Waiting for the camera…",
   open: "Smile, then press the shutter.",
-  blocked: "The camera is blocked. Allow it in your browser's site settings, or choose a photo instead.",
+  blocked:
+    "The camera is blocked. Allow it for this site in your browser's settings (and for your browser in your phone's settings), then try again, or choose a photo instead.",
+  busy: "Another app is using the camera. Close it, then try again, or choose a photo instead.",
   missing: "No camera found here. You can choose a photo instead.",
+  "in-app": "This app's built-in browser doesn't allow the camera. Open this page in Safari or Chrome (use the ⋯ menu), or choose a photo instead.",
   insecure: "This page isn't on a secure (https) connection, so the browser keeps the camera closed. You can choose a photo instead.",
 };
+
+/** Browsers built into apps (Instagram, Facebook, LinkedIn, Snapchat, TikTok, Line…) often keep the camera closed. */
+const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|LinkedInApp|Snapchat|musical_ly|TikTok|Line\/|Twitter|Pinterest/i;
+const inAppBrowser = () => IN_APP.test(navigator.userAgent);
 
 /** Where the first prints land on the board, loosely scattered. */
 const SPOTS = [
@@ -211,17 +218,24 @@ export function MemoryBooth({ wall }: { wall: WallPage | null }) {
 
   const openLens = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      setLens(window.isSecureContext ? "missing" : "insecure");
+      setLens(!window.isSecureContext ? "insecure" : inAppBrowser() ? "in-app" : "missing");
       return;
     }
     setNote("");
     setLens("opening");
     streamRef.current?.getTracks().forEach((t) => t.stop());
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 1280 } },
-        audio: false,
-      });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 1280 } },
+          audio: false,
+        });
+      } catch (first) {
+        // a refusal is final; anything else (some phones dislike the size asked for) gets a plainer second try
+        if (first instanceof DOMException && (first.name === "NotAllowedError" || first.name === "SecurityError")) throw first;
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
       streamRef.current = stream;
       // phones stop the camera when the screen locks or the tab is put away; it can be opened again
       stream.getVideoTracks()[0]?.addEventListener("ended", () => {
@@ -244,7 +258,9 @@ export function MemoryBooth({ wall }: { wall: WallPage | null }) {
       setLens("open");
     } catch (err) {
       const name = err instanceof DOMException ? err.name : "";
-      setLens(name === "NotAllowedError" || name === "SecurityError" ? "blocked" : "missing");
+      if (name === "NotAllowedError" || name === "SecurityError") setLens(inAppBrowser() ? "in-app" : "blocked");
+      else if (name === "NotReadableError" || name === "AbortError") setLens("busy");
+      else setLens(inAppBrowser() ? "in-app" : "missing");
     }
   };
 
