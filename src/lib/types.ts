@@ -55,6 +55,8 @@ export interface Project {
   description: string[];
   /** The write-up with titles, lists and quotes, from the dashboard's editor */
   story?: StoryDoc;
+  /** How to use the project's skill file, with examples, shown under its downloads */
+  guide?: StoryDoc;
   media: ProjectMedia;
   /** Where people can try it. Paths like "/memory" stay on this site */
   demoUrl?: string;

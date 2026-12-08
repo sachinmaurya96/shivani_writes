@@ -27,7 +27,7 @@ interface Props {
 }
 
 /** Where to take you when something needs fixing, top to bottom. */
-const ORDER: DraftField[] = ["title", "slug", "summary", "media", "alt", "poster", "story", "demoUrl", "githubUrl", "attachments", "tags", "date", "prompt"];
+const ORDER: DraftField[] = ["title", "slug", "summary", "media", "alt", "poster", "story", "demoUrl", "githubUrl", "attachments", "guide", "tags", "date", "prompt"];
 const FOCUS: Partial<Record<DraftField, string>> = { media: "media", alt: "media", poster: "media" };
 
 const today = () => {
@@ -295,6 +295,23 @@ export function ProjectEditor({ initial, originalSlug, taken, tags, limits, site
             <div id="attachments" tabIndex={-1} className="editor__anchor">
               <AttachmentsField value={draft.attachments} onChange={(a) => set("attachments", a)} maxBytes={limits.attachment} error={errors.attachments} disabled={pending} />
             </div>
+            {(draft.attachments.length > 0 || draft.guide) && (
+              <Field
+                id="guide"
+                label="How to use it"
+                error={errors.guide}
+                hint="Shown under the download. Explain what the skill does and how to use it, with a few example prompts: quotes and numbered lists work well for those."
+              >
+                <StoryEditor
+                  id="guide"
+                  labelledBy="guide-label"
+                  value={draft.guide}
+                  onChange={(guide) => set("guide", guide)}
+                  invalid={Boolean(errors.guide)}
+                  placeholder="How to use this skill, with examples…"
+                />
+              </Field>
+            )}
           </section>
 
           <section className="editor__card glass glass--strong" aria-labelledby="part-details">

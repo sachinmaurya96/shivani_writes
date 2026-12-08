@@ -7,7 +7,7 @@ import { breadcrumbs, pageMetadata, WEBSITE_ID } from "@/lib/seo";
 import type { WallPage } from "@/lib/types";
 
 // the wall also refreshes the moment a print is approved or removed in the dashboard
-export const revalidate = 300;
+export const revalidate = 60;
 
 const description = "A little photo booth in the garden: take a photo, frame it in sakura, wisteria or maple, write a few good words, then keep it or pin it to the memory wall.";
 

@@ -16,7 +16,7 @@ import { site, socials } from "@/lib/site";
 export const metadata: Metadata = pageMetadata({ description: site.description, path: "/", image: DEFAULT_SHARE_IMAGE });
 
 // refreshed the moment a project changes in the dashboard; hourly as a safety net
-export const revalidate = 3600;
+export const revalidate = 60;
 
 export default async function Home() {
   const [featured, projects] = await Promise.all([getFeaturedProject(), getProjects()]);

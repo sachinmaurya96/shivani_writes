@@ -15,6 +15,8 @@ interface Props {
   value: StoryDoc | null;
   onChange: (story: StoryDoc) => void;
   invalid?: boolean;
+  /** What an empty paragraph says */
+  placeholder?: string;
 }
 
 /** "example.com" becomes "https://example.com"; pages here and mail links stay as they are. */
@@ -46,7 +48,7 @@ function Tool(props: { label: string; active?: boolean; onClick: () => void; chi
  * menu (bold, italic, link, title, subtitle, quote), or press + on an empty
  * line for titles, lists, quotes and dividers. Markdown shortcuts work too.
  */
-export function StoryEditor({ id, labelledBy, value, onChange, invalid }: Props) {
+export function StoryEditor({ id, labelledBy, value, onChange, invalid, placeholder = "Tell your story…" }: Props) {
   const changed = useRef(onChange);
   useEffect(() => {
     changed.current = onChange;
@@ -67,7 +69,7 @@ export function StoryEditor({ id, labelledBy, value, onChange, invalid }: Props)
         link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
       }),
       Placeholder.configure({
-        placeholder: ({ node }) => (node.type.name === "heading" ? (node.attrs.level === 2 ? "Title" : "Subtitle") : "Tell your story…"),
+        placeholder: ({ node }) => (node.type.name === "heading" ? (node.attrs.level === 2 ? "Title" : "Subtitle") : placeholder),
       }),
     ],
     content: value ?? "",

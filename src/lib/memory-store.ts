@@ -87,7 +87,7 @@ async function selectWall(cursor: string | null, limit: number): Promise<WallPag
   return { memories: page.map(toWallMemory), nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]) : null };
 }
 
-const cachedWall = unstable_cache(selectWall, ["memory-wall", "v1"], { tags: [MEMORIES_TAG], revalidate: 3600 });
+const cachedWall = unstable_cache(selectWall, ["memory-wall", "v1"], { tags: [MEMORIES_TAG], revalidate: 60 });
 
 /** One page of approved memories, newest first. Check the cursor with decodeCursor first. */
 export function getWall(cursor: string | null = null, limit = WALL_PAGE) {

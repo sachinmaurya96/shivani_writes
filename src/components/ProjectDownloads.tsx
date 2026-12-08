@@ -1,9 +1,10 @@
 import type { Project } from "@/lib/types";
 import { DownloadIcon } from "./Icons";
+import { Blocks } from "./ProjectStory";
 
 const fileSize = (bytes: number) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
-/** A project's ZIP downloads (project files, skill packages), each with its name, filename and size. */
+/** A project's skill files, each with its name, filename and size, then how to use them. */
 export function ProjectDownloads({ project }: { project: Project }) {
   const files = (project.attachments ?? []).filter((a) => a.id);
   if (!files.length) return null;
@@ -15,21 +16,27 @@ export function ProjectDownloads({ project }: { project: Project }) {
       </h2>
       <ul className="downloads__list">
         {files.map((a) => (
-          <li key={a.id}>
+          <li key={a.id} className="download-row">
             <a className="download" href={`/projects/${project.slug}/download/${a.id}`} rel="nofollow" download={a.filename}>
               <span className="download__icon" aria-hidden="true">
                 <DownloadIcon size={20} />
               </span>
               <span className="download__text">
-                <span className="download__label">Download {a.label}</span>
+                <span className="download__label">Download skill file</span>
                 <span className="download__meta">
-                  {a.filename} · ZIP · {fileSize(a.bytes)}
+                  {a.label} · {a.filename} · {fileSize(a.bytes)}
                 </span>
               </span>
             </a>
           </li>
         ))}
       </ul>
+      {project.guide && (
+        <div className="downloads__guide project__text">
+          <h3 className="downloads__guide-title">How to use it</h3>
+          <Blocks blocks={project.guide.content} />
+        </div>
+      )}
     </section>
   );
 }

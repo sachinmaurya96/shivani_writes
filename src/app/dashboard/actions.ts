@@ -7,6 +7,8 @@ import { after } from "next/server";
 import { endSession, isAdminRequest, passwordMatches, requireAdminRequest, startSession } from "@/lib/auth";
 import {
   deleteProjectRecord,
+  guideStored,
+  guidesReady,
   loadProject,
   PROJECTS_TAG,
   saveProjectRecord,
@@ -29,6 +31,7 @@ export type SaveState = { ok: true; slug: string } | { ok: false; errors: DraftE
 
 const SIGNED_OUT = "You were signed out. Sign in again in a new tab, then save here.";
 const NEEDS_A_LOOK = "A few things need a look before this can be saved.";
+const GUIDE_NOT_READY = "The database isn't ready for guides yet: run all of supabase/migrations/20261209120000_skill_guide.sql in Supabase, then save again.";
 const isSlug = (slug: unknown): slug is string => typeof slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 80;
 
 /** Every page shows projects (the home page, the list, each project, the sitemap), so they all refresh. */
@@ -90,6 +93,9 @@ export async function saveProject(input: unknown, originalSlug: string | null): 
     if (checked.errors) return { ok: false, errors: checked.errors, message: NEEDS_A_LOOK };
 
     let { project } = checked;
+    if (project.guide && !(await guidesReady())) {
+      return { ok: false, errors: { guide: GUIDE_NOT_READY }, message: NEEDS_A_LOOK };
+    }
     try {
       const limits = await uploadLimits();
       project = {
@@ -109,6 +115,11 @@ export async function saveProject(input: unknown, originalSlug: string | null): 
       if (saved.failure === "slug-taken") return { ok: false, errors: { slug: "Another project already uses this link." }, message: NEEDS_A_LOOK };
       if (saved.failure === "media-unavailable") return { ok: false, errors: { media: "A file didn't come through properly. Upload it again." }, message: NEEDS_A_LOOK };
       return { ok: false, errors: {}, message: "This project no longer exists. It may have been deleted in another tab." };
+    }
+
+    if (project.guide && !(await guideStored(saved.slug))) {
+      refreshProjects();
+      return { ok: false, errors: { guide: GUIDE_NOT_READY }, message: "Everything else was saved, but not the guide." };
     }
 
     const kept = uploadsOf(project);

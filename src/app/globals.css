@@ -6073,22 +6073,45 @@ body:has(.relax) .footer .socials a {
   gap: 10px;
   margin-top: 14px;
 }
-.download {
+.download-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 10px 14px;
   padding: 14px 18px;
   border-radius: 20px;
   border: 1px solid rgba(255, 255, 255, 0.95);
   background: rgba(255, 255, 255, 0.7);
-  text-decoration: none;
   transition: background 0.2s, transform 0.25s var(--ease), box-shadow 0.25s;
 }
-.download:hover,
-.download:focus-visible {
+.download-row:hover,
+.download-row:focus-within {
   background: #fff;
   transform: translateY(-1px);
   box-shadow: 0 14px 28px -18px rgba(90, 30, 60, 0.5);
+}
+.download {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  border-radius: 14px;
+  text-decoration: none;
+}
+.download:hover .download__label {
+  color: var(--accent);
+}
+.downloads__guide {
+  margin-top: clamp(22px, 3vw, 30px);
+  padding-top: clamp(20px, 3vw, 26px);
+  border-top: 1px solid rgba(255, 255, 255, 0.9);
+}
+.downloads__guide-title {
+  margin-bottom: 12px;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: var(--t-xl);
 }
 .download__icon {
   display: grid;

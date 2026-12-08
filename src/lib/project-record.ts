@@ -12,6 +12,7 @@ export function toRecord(project: Project) {
     summary: project.summary,
     description: project.description,
     story: project.story ?? null,
+    guide: project.guide ?? null,
     media_type: media.type,
     media_src: media.src,
     media_public_id: media.publicId ?? null,

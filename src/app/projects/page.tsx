@@ -6,7 +6,7 @@ import { absoluteUrl } from "@/lib/format";
 import { breadcrumbs, DEFAULT_SHARE_IMAGE, pageMetadata, PERSON_ID, WEBSITE_ID } from "@/lib/seo";
 import { site } from "@/lib/site";
 
-export const revalidate = 3600;
+export const revalidate = 60;
 
 const description = "Projects I have built with AI: living scenes, playful tools and interactive experiments, each with a live demo, its code and the prompt that made it.";
 

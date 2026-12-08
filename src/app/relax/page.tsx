@@ -7,7 +7,7 @@ import { breadcrumbs, pageMetadata, WEBSITE_ID } from "@/lib/seo";
 import { getRelaxTracks } from "@/lib/tracks";
 
 // refreshed the moment a track changes in the dashboard; hourly as a safety net
-export const revalidate = 3600;
+export const revalidate = 60;
 
 const title = "Give me relaxation";
 const description =

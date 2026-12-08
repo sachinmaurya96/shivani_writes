@@ -21,7 +21,7 @@ function Inline({ nodes = [] }: { nodes?: StoryInline[] }) {
   });
 }
 
-function Blocks({ blocks }: { blocks: StoryBlock[] }) {
+export function Blocks({ blocks }: { blocks: StoryBlock[] }) {
   return blocks.map((block, i) => {
     switch (block.type) {
       case "paragraph":

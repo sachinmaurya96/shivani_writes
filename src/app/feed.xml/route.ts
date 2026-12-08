@@ -4,7 +4,7 @@ import { FEED } from "@/lib/seo";
 import { site } from "@/lib/site";
 
 // refreshed the moment a project changes in the dashboard; hourly as a safety net
-export const revalidate = 3600;
+export const revalidate = 60;
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 const rfc822 = (date: string) => new Date(date).toUTCString();

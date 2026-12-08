@@ -21,7 +21,7 @@ const coverOf = (p: Project) => (p.media.type === "video" ? p.media.poster : p.m
 const videoType = (src: string) => (src.toLowerCase().split("?")[0].endsWith(".webm") ? "video/webm" : "video/mp4");
 
 // refreshed the moment a project changes in the dashboard; hourly as a safety net
-export const revalidate = 3600;
+export const revalidate = 60;
 
 export async function generateStaticParams() {
   const projects = await getProjects();

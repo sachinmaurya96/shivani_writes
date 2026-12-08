@@ -23,6 +23,8 @@ export interface ProjectDraft {
   prompt: string;
   /** ZIP downloads, optional */
   attachments: ProjectAttachment[];
+  /** How to use the skill file, from the same editor as the story; optional */
+  guide: StoryDoc | null;
 }
 
 export type DraftField = Exclude<keyof ProjectDraft, "featured" | "draft"> | "alt" | "poster";
@@ -88,6 +90,7 @@ export function draftFrom(project?: Project): ProjectDraft {
     draft: project?.draft ?? false,
     prompt: project?.prompt ?? "",
     attachments: project?.attachments ?? [],
+    guide: project?.guide ?? null,
   };
 }
 
@@ -125,6 +128,7 @@ export function readDraft(input: unknown): ProjectDraft {
       const publicId = id(x.publicId).publicId;
       return publicId ? [{ publicId, src: str(x.src, 2000), label: str(x.label, 500), filename: str(x.filename, 500), bytes: size(x.bytes) }] : [];
     }),
+    guide: cleanStory(o.guide),
   };
 }
 
@@ -215,6 +219,10 @@ export function checkDraft(draft: ProjectDraft, taken: string[]): Checked {
   else if (attachments.some((a) => !FILENAME.test(a.filename))) errors.attachments = "Filenames end in .zip and use letters, numbers, spaces, dots, dashes and brackets.";
   else if (new Set(attachments.map((a) => a.publicId)).size !== attachments.length) errors.attachments = "The same file is attached twice.";
 
+  // an empty guide is no guide
+  const cleanGuide = draft.guide ? cleanStory(draft.guide) : null;
+  const guide = cleanGuide && storyParagraphs(cleanGuide).length ? cleanGuide : null;
+
   if (Object.keys(errors).length || !media) return { project: null, errors };
   return {
     errors: null,
@@ -233,6 +241,7 @@ export function checkDraft(draft: ProjectDraft, taken: string[]): Checked {
       ...(draft.draft && { draft: true }),
       ...(prompt && { prompt }),
       attachments,
+      ...(guide && { guide }),
     },
   };
 }

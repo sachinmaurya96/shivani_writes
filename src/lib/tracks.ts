@@ -54,7 +54,7 @@ async function selectTracks() {
   return (data as TrackRow[]).map(toTrack);
 }
 
-const cachedTracks = unstable_cache(selectTracks, ["relax-tracks", "v1"], { tags: [TRACKS_TAG], revalidate: 3600 });
+const cachedTracks = unstable_cache(selectTracks, ["relax-tracks", "v1"], { tags: [TRACKS_TAG], revalidate: 60 });
 
 /** The uploaded music, ready for the relaxation room's player. */
 export async function getRelaxTracks(): Promise<Track[]> {

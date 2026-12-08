@@ -209,7 +209,11 @@ export function signedDownloadUrl(resourceType: ResourceType, publicId: string, 
 
 /** The first few bytes of an uploaded file, to check what it really is. */
 export async function firstBytes(resourceType: ResourceType, publicId: string, count = 8) {
-  const res = await fetch(signedDownloadUrl(resourceType, publicId), { cache: "no-store", headers: { Range: `bytes=0-${count - 1}` } });
+  const res = await fetch(signedDownloadUrl(resourceType, publicId), {
+    cache: "no-store",
+    headers: { Range: `bytes=0-${count - 1}` },
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!res.ok || !res.body) throw new Error(`Couldn't read an upload (${res.status})`);
   const reader = res.body.getReader();
   const bytes: number[] = [];
@@ -218,7 +222,8 @@ export async function firstBytes(resourceType: ResourceType, publicId: string, c
     if (done) break;
     bytes.push(...value.slice(0, count - bytes.length));
   }
-  await reader.cancel().catch(() => {});
+  // not awaited: Next.js may tee fetch responses, and cancelling one side of a tee waits for the other forever
+  reader.cancel().catch(() => {});
   return new Uint8Array(bytes);
 }
 

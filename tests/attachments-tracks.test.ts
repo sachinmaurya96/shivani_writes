@@ -15,6 +15,19 @@ const draft = (attachments: ProjectDraft["attachments"]): ProjectDraft => ({
   attachments,
 });
 
+describe("a skill's guide on a project", () => {
+  const guide = storyFromParagraphs(["Ask Claude for a glowing jellyfish."]);
+  it("is optional, and an empty one is dropped", () => {
+    expect(checkDraft(draft([zip(1)]), []).project?.guide).toBeUndefined();
+    expect(checkDraft({ ...draft([zip(1)]), guide: { type: "doc", content: [{ type: "paragraph" }] } }, []).project?.guide).toBeUndefined();
+  });
+  it("is kept when written, and survives the trip from the browser", () => {
+    expect(checkDraft({ ...draft([zip(1)]), guide }, []).project?.guide).toEqual(guide);
+    expect(readDraft({ guide }).guide).toEqual(guide);
+    expect(readDraft({ guide: "<script>" }).guide).toBeNull();
+  });
+});
+
 describe("ZIP attachments on a project", () => {
   it("are optional", () => {
     expect(checkDraft(draft([]), []).errors).toBeNull();

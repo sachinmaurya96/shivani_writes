@@ -16,18 +16,21 @@ export const PROJECTS_TAG = "projects";
 
 const COLUMNS =
   "slug,title,summary,description,story,media_type,media_src,media_public_id,media_alt,media_width,media_height,poster_src,poster_public_id,demo_url,github_url,tags,made_on,prompt,status,featured,updated_at";
-// each project's ZIP downloads come along, in order (see toProject)
-const WITH_ATTACHMENTS = `${COLUMNS},project_attachments(id,label,filename,bytes,src,public_id,position)`;
+// each project's ZIP downloads and their guide come along (see toProject)
+const ATTACHMENTS = "project_attachments(id,label,filename,bytes,src,public_id,position)";
+const MISSING = ["PGRST200", "PGRST205", "42P01", "42703"];
 
 /**
- * Runs a projects query with their attachments, or without them while the
- * attachments migration (20261208120000) hasn't been applied yet, so the site
- * keeps working if the code is deployed first.
+ * Runs a projects query with their downloads and guide, or without whichever
+ * the database doesn't have yet (migrations 20261208120000, 20261209120000),
+ * so the site keeps working if the code is deployed first.
  */
 async function withAttachments(run: (columns: string) => PromiseLike<{ data: unknown; error: PostgrestError | null }>) {
-  const first = await run(WITH_ATTACHMENTS);
-  if (!first.error || !["PGRST200", "PGRST205", "42P01"].includes(first.error.code ?? "")) return first;
-  console.warn("Project attachments aren't in the database yet; run supabase/migrations/20261208120000_music_and_attachments.sql.");
+  for (const columns of [`${COLUMNS},guide,${ATTACHMENTS}`, `${COLUMNS},${ATTACHMENTS}`]) {
+    const result = await run(columns);
+    if (!result.error || !MISSING.includes(result.error.code ?? "")) return result;
+  }
+  console.warn("Project downloads or guides aren't in the database yet; run the migrations in supabase/migrations.");
   return run(COLUMNS);
 }
 
@@ -37,6 +40,7 @@ interface ProjectRow {
   summary: string;
   description: string[];
   story: StoryDoc | null;
+  guide?: StoryDoc | null;
   media_type: "image" | "video";
   media_src: string;
   media_public_id: string | null;
@@ -68,6 +72,7 @@ function toProject(row: ProjectRow): Project {
     summary: row.summary,
     description: row.description,
     ...(row.story && { story: row.story }),
+    ...(row.guide && { guide: row.guide }),
     media,
     ...(row.demo_url && { demoUrl: row.demo_url }),
     ...(row.github_url && { githubUrl: row.github_url }),
@@ -94,10 +99,12 @@ async function selectProjects(which: "published" | "all") {
 }
 
 // only ever published projects, so nothing in this cache can expose a draft.
+// Every copy of the site (local, preview, live) shares one database, and a save only refreshes the copy it was made on,
+// so the others look again every minute.
 // The cache outlives builds and deployments: change the version whenever the shape of a project changes.
-const publishedProjects = unstable_cache(() => selectProjects("published"), ["published-projects", "v3"], {
+const publishedProjects = unstable_cache(() => selectProjects("published"), ["published-projects", "v5"], {
   tags: [PROJECTS_TAG],
-  revalidate: 3600,
+  revalidate: 60,
 });
 
 /* What the public pages see. */
@@ -139,6 +146,21 @@ export async function takenSlugs(except: string | null) {
 }
 
 export type SaveFailure = "slug-taken" | "media-unavailable" | "not-found";
+
+/** Whether the database can hold a project's guide yet (migration 20261209120000). */
+export async function guidesReady() {
+  const { error } = await db().from("projects").select("guide").limit(0);
+  if (error?.code === "42703") return false;
+  if (error) throw new StoreError("Checking for guides", error);
+  return true;
+}
+
+/** Whether a project's guide was stored (an older save_project quietly leaves it out). */
+export async function guideStored(slug: string) {
+  const { data, error } = await db().from("projects").select("guide").eq("slug", slug).maybeSingle();
+  if (error) throw new StoreError("Checking a guide", error);
+  return Boolean(data?.guide);
+}
 
 /** Creates or updates a project in one transaction (see save_project). Returns its slug, or why it couldn't. */
 export async function saveProjectRecord(project: Project, originalSlug: string | null): Promise<{ slug: string } | { failure: SaveFailure }> {
