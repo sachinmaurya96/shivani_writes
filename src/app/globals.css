@@ -2256,10 +2256,10 @@ main,
 }
 
 /* the prompt, on ruled paper with a blossom in the corner */
-.prompt {
+/* Lined writing paper with a faint blossom in the corner: the project page's story, skill and prompt */
+.paper {
   position: relative;
-  margin-top: 28px;
-  padding: clamp(24px, 4vw, 40px);
+  isolation: isolate;
   overflow: hidden;
   border-radius: var(--r-lg);
   border: 1px solid rgba(255, 255, 255, 0.95);
@@ -2268,9 +2268,10 @@ main,
     linear-gradient(160deg, #fffaf4, #fff0f5);
   box-shadow: 0 1px 0 #fff inset, 0 24px 50px -28px rgba(110, 40, 80, 0.45);
 }
-.prompt::before {
+.paper::before {
   content: "";
   position: absolute;
+  z-index: -1;
   top: -34px;
   right: -34px;
   width: 170px;
@@ -2279,6 +2280,10 @@ main,
   opacity: 0.22;
   rotate: 18deg;
   pointer-events: none;
+}
+.prompt {
+  margin-top: 28px;
+  padding: clamp(24px, 4vw, 40px);
 }
 .prompt__head {
   display: flex;
@@ -3910,8 +3915,12 @@ main,
   }
   .topbar__links {
     grid-column: 1 / -1;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: 14px;
+    gap: 2px 12px;
+  }
+  .topbar__link {
+    font-size: 0.82rem;
   }
 }
 
@@ -6067,6 +6076,14 @@ body:has(.relax) .footer .socials a {
   font-family: var(--serif);
   font-weight: 500;
   font-size: var(--t-2xl);
+}
+.downloads__title em {
+  font-style: italic;
+  color: var(--accent);
+}
+.collection__empty {
+  margin-top: 24px;
+  text-align: center;
 }
 .downloads__list {
   display: grid;

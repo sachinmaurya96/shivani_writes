@@ -36,14 +36,14 @@ function clock(seconds: number) {
 }
 
 /** The relaxation room: a list of sounds on the left, a record player on the right. */
-export function RelaxRoom({ tracks }: { tracks: Track[] }) {
+export function RelaxRoom({ tracks: incoming }: { tracks: Track[] }) {
   const audio = useRef<RelaxAudio | null>(null);
   const [asking, setAsking] = useState(true);
   const [index, setIndex] = useState(0);
   const [begun, setBegun] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
-  const [duration, setDuration] = useState(tracks[0].duration);
+  const [duration, setDuration] = useState(incoming[0].duration);
   const [volume, setVolume] = useState(0.8);
   const [muted, setMuted] = useState(false);
   const [shuffle, setShuffle] = useState(false);
@@ -51,6 +51,14 @@ export function RelaxRoom({ tracks }: { tracks: Track[] }) {
   const [sleep, setSleep] = useState<{ at: number; minutes: number } | null>(null);
   const [now, setNow] = useState(0);
   const [problem, setProblem] = useState("");
+  // a new track list (the site changed and the page refreshed itself) is taken up only before anything has played,
+  // so a refresh never swaps the music out from under a listener
+  const [tracks, setTracks] = useState(incoming);
+  if (incoming !== tracks && !begun && incoming.length) {
+    setTracks(incoming);
+    setIndex(0);
+    setDuration(incoming[0].duration);
+  }
   const track = tracks[index];
   const loudness = muted ? 0 : volume;
 

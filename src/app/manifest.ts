@@ -4,7 +4,7 @@ import { site } from "@/lib/site";
 /** How the site appears when it's added to a phone's home screen. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${site.name} · Projects made with AI`,
+    name: site.title,
     short_name: site.name,
     description: site.description,
     start_url: "/",

@@ -11,6 +11,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: absoluteUrl("/"), lastModified: latest, changeFrequency: "weekly", priority: 1 },
     { url: absoluteUrl("/projects"), lastModified: latest, changeFrequency: "weekly", priority: 0.9 },
+    // the skills and prompts pages, once they list something
+    ...(projects.some((p) => p.attachments?.some((a) => a.id)) ? [{ url: absoluteUrl("/skills"), lastModified: latest, changeFrequency: "weekly" as const, priority: 0.9 }] : []),
+    ...(projects.some((p) => p.prompt) ? [{ url: absoluteUrl("/prompts"), lastModified: latest, changeFrequency: "weekly" as const, priority: 0.8 }] : []),
     ...projects.map((p) => ({
       url: absoluteUrl(`/projects/${p.slug}`),
       lastModified: p.updatedAt ?? p.date,

@@ -17,6 +17,20 @@ export function MemoryWall({ initial }: { initial: WallPage | null }) {
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState("");
 
+  // a fresh first page (the site changed and the page refreshed itself): show it, keeping any older pages already loaded
+  const [shownFirst, setShownFirst] = useState(initial);
+  if (initial !== shownFirst) {
+    setShownFirst(initial);
+    if (initial) {
+      const before = new Set(shownFirst?.memories.map((m) => m.id));
+      const now = new Set(initial.memories.map((m) => m.id));
+      const older = memories.filter((m) => !before.has(m.id) && !now.has(m.id));
+      setMemories([...initial.memories, ...older]);
+      if (!older.length) setCursor(initial.nextCursor);
+      setReached(true);
+    }
+  }
+
   const load = async (from: string | null) => {
     setLoading(true);
     const page = await loadMemories(from);

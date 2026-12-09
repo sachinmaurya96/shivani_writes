@@ -6,6 +6,7 @@ import "@fontsource-variable/caveat/wght.css";
 import "./globals.css";
 import { Footer } from "@/components/Footer";
 import { GardenShell } from "@/components/GardenShell";
+import { LiveUpdates } from "@/components/LiveUpdates";
 import { Nav } from "@/components/Nav";
 import { SeasonProvider } from "@/components/SeasonProvider";
 import { SideDock } from "@/components/SideDock";
@@ -17,7 +18,7 @@ const twitterHandle = socials.find((s) => s.key === "x")?.handle;
 // Each page sets its own canonical URL and preview cards (see src/lib/seo.ts); these are the fallbacks.
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: { default: `${site.name} · Projects made with AI`, template: `%s · ${site.name}` },
+  title: { default: site.title, template: `%s · ${site.name}` },
   description: site.description,
   applicationName: site.name,
   keywords: [...site.keywords, site.name],
@@ -28,13 +29,13 @@ export const metadata: Metadata = {
     type: "website",
     siteName: site.name,
     locale: site.locale,
-    title: `${site.name} · Projects made with AI`,
+    title: site.title,
     description: site.description,
     images: [DEFAULT_SHARE_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
-    title: `${site.name} · Projects made with AI`,
+    title: site.title,
     description: site.description,
     images: [DEFAULT_SHARE_IMAGE.url],
     ...(twitterHandle && { creator: twitterHandle, site: twitterHandle }),
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main">{children}</main>
           <Footer />
           <SideDock />
+          <LiveUpdates />
         </SeasonProvider>
       </body>
     </html>

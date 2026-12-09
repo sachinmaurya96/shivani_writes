@@ -9,7 +9,7 @@ import { absoluteUrl } from "@/lib/format";
 import { breadcrumbs, pageMetadata, PERSON_ID, WEBSITE_ID } from "@/lib/seo";
 import { site, socials, topics } from "@/lib/site";
 
-const description = `Meet ${site.name}: the living scenes, playful tools and tiny experiments I make with AI, how I make them, and where to find me.`;
+const description = `Meet ${site.name}: I build AI projects with live demos and share the Claude skills and AI prompts behind them, so you can make your own.`;
 
 export const metadata: Metadata = pageMetadata({
   title: "About",
@@ -104,8 +104,8 @@ export default function AboutPage() {
           </p>
           <p>
             Each project starts as a feeling I want to capture, then grows through a long conversation with AI until
-            it feels right. I share every one here with the story of how it came together, and the prompt that built
-            it, so you can make your own.
+            it feels right. I share every one here with a live demo, the story of how it came together, the prompt
+            that built it and, often, a Claude skill you can download, so you can make your own.
           </p>
           <p>
             This site is the garden where all of it grows together. Some ideas bloom, some fall, and new ones come up

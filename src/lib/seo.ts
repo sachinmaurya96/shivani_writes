@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { absoluteUrl } from "./format";
 import { site, socials } from "./site";
+import type { Project } from "./types";
 
 /**
  * Metadata for one page, complete and consistent: canonical address, search
@@ -33,7 +34,7 @@ export const FEED = { url: "/feed.xml", title: `${site.name} · new projects` };
 export const DEFAULT_SHARE_IMAGE = { url: "/images/og/home.jpg", width: 1200, height: 630, alt: `${site.name}: I build beautiful little things with AI` };
 
 export function pageMetadata(page: PageSeo): Metadata {
-  const socialTitle = page.socialTitle ?? page.title ?? `${site.name} · Projects made with AI`;
+  const socialTitle = page.socialTitle ?? page.title ?? site.title;
   const type = page.type ?? "website";
   return {
     ...(page.title && { title: page.title }),
@@ -81,3 +82,18 @@ export function breadcrumbs(trail: { name: string; path: string }[]) {
 /** Structured data: the person behind the site, referred to by id from every page. */
 export const PERSON_ID = `${site.url}#person`;
 export const WEBSITE_ID = `${site.url}#website`;
+
+/** Metadata for a page listing projects, shared in previews with its newest project's picture. */
+export function collectionMetadata({ title, description, path, projects }: { title: string; description: string; path: string; projects: Project[] }) {
+  const [newest] = projects;
+  const cover = newest && (newest.media.type === "video" ? newest.media.poster : newest.media.src);
+  const metadata = pageMetadata({
+    title,
+    socialTitle: `${title} · ${site.name}`,
+    description,
+    path,
+    image: cover ? { url: cover, width: newest.media.width, height: newest.media.height, alt: newest.media.alt } : DEFAULT_SHARE_IMAGE,
+  });
+  // an empty list is thin content: kept out of search until it has something in it
+  return projects.length ? metadata : { ...metadata, robots: { index: false, follow: true } };
+}

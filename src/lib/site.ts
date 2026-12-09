@@ -24,15 +24,30 @@ export const site = {
   url: (process.env.NEXT_PUBLIC_SITE_URL || "https://shivani-writes.browserailab.com").replace(/\/$/, ""),
   /** For search results and link previews: kept under 160 characters so it isn't cut off */
   description:
-    "Shivani Maurya builds beautiful little things with AI: living scenes, playful tools and interactive web experiments, each shared with the prompt behind it.",
+    "AI projects with live demos, free Claude skills to download and the prompts behind them, by Shivani Maurya: creative coding, three.js and web experiments.",
+  /** The home page's title in search results: what the site is for, in the words people search with */
+  title: "Shivani Maurya · AI Projects, Claude Skills & Prompts",
   /** The language and region of the site, for link previews */
   locale: "en_IN",
   /** The one-line intro on the home page. The accent is set in italic rose. */
   tagline: { before: "I build", accent: "beautiful little things", after: "with AI." },
   intro:
-    "Living scenes, playful tools and tiny experiments for the web. Each one comes with the story of how it was made and the prompt that built it.",
+    "Living scenes, playful tools and web experiments with live demos. Each one comes with the AI prompt that built it, and many with a free Claude skill you can download.",
   /** Search keywords for the whole site */
-  keywords: ["AI projects", "creative coding", "interactive web", "three.js", "WebGL", "prompts", "generative design"],
+  keywords: [
+    "AI projects",
+    "Claude skills",
+    "free Claude skills",
+    "Claude skill download",
+    "AI prompts",
+    "prompt engineering",
+    "Claude Code",
+    "AI demos",
+    "creative coding",
+    "three.js",
+    "WebGL",
+    "generative design",
+  ],
   portrait: "/images/shivani.jpg",
 };
 
@@ -70,6 +85,8 @@ export const socials: Social[] = [
 export const nav = [
   { href: "/", label: "Home" },
   { href: "/projects", label: "Projects" },
+  { href: "/skills", label: "Claude skills" },
+  { href: "/prompts", label: "AI prompts" },
   { href: "/memory", label: "Memories" },
   { href: "/relax", label: "Relax" },
   { href: "/about", label: "About" },
@@ -78,6 +95,7 @@ export const nav = [
 /** The casual links across the top of every page. The logo in the middle goes home. */
 export const topLinks = [
   { href: "/projects", label: "my projects" },
+  { href: "/skills", label: "claude skills" },
   { href: "/about", label: "about me" },
   { href: "/memory", label: "make a memory" },
 ];

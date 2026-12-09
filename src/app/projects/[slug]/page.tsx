@@ -13,12 +13,36 @@ import { getProject, getProjects } from "@/lib/content";
 import { absoluteUrl, formatDate } from "@/lib/format";
 import { breadcrumbs, pageMetadata, PERSON_ID, WEBSITE_ID } from "@/lib/seo";
 import { site } from "@/lib/site";
+import { storyParagraphs } from "@/lib/story";
 import type { Project } from "@/lib/types";
 
 type Props = { params: Promise<{ slug: string }> };
 
 const coverOf = (p: Project) => (p.media.type === "video" ? p.media.poster : p.media.src);
 const videoType = (src: string) => (src.toLowerCase().split("?")[0].endsWith(".webm") ? "video/webm" : "video/mp4");
+const hasSkill = (p: Project) => (p.attachments ?? []).some((a) => a.id);
+
+/** The summary, plus what the page offers (a skill, a prompt, a demo) while it still fits a search result. */
+function searchDescription(p: Project) {
+  const extras = [
+    hasSkill(p) && p.prompt ? "Free Claude skill and AI prompt included." : hasSkill(p) ? "Free Claude skill to download." : p.prompt ? "AI prompt included." : "",
+    p.demoUrl ? "Live demo." : "",
+  ].filter(Boolean);
+  let text = p.summary.trim();
+  for (const extra of extras) if (`${text} ${extra}`.length <= 160) text = `${text} ${extra}`;
+  return text;
+}
+
+/** The words people search with for what's on the page */
+function keywordsOf(p: Project) {
+  return [
+    ...p.tags,
+    "AI project",
+    ...(hasSkill(p) ? ["Claude skill", "Claude skills", "Claude Code skill", "SKILL.md"] : []),
+    ...(p.prompt ? ["AI prompt", "prompt engineering"] : []),
+    ...(p.demoUrl ? ["live demo"] : []),
+  ];
+}
 
 // refreshed the moment a project changes in the dashboard; hourly as a safety net
 export const revalidate = 60;
@@ -35,18 +59,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { media } = project;
   return {
     ...pageMetadata({
-      title: project.title,
-      description: project.summary,
+      title: hasSkill(project) ? `${project.title} (Claude Skill)` : project.title,
+      socialTitle: project.title,
+      description: searchDescription(project),
       path: `/projects/${project.slug}`,
       image: { url: coverOf(project), width: media.width, height: media.height, alt: media.alt },
       type: "article",
       publishedTime: project.date,
       modifiedTime: project.updatedAt,
-      tags: project.tags,
+      tags: keywordsOf(project),
       // unlike images, video URLs aren't resolved against metadataBase
       videos: media.type === "video" ? [{ url: absoluteUrl(media.src), width: media.width, height: media.height, type: videoType(media.src) }] : undefined,
     }),
-    keywords: project.tags,
+    keywords: keywordsOf(project),
   };
 }
 
@@ -71,11 +96,28 @@ function structuredData(project: Project) {
         ...(project.updatedAt && { dateModified: project.updatedAt }),
         mainEntityOfPage: url,
         isPartOf: { "@id": WEBSITE_ID },
-        keywords: project.tags.join(", "),
+        keywords: keywordsOf(project).join(", "),
         inLanguage: "en",
         author: { "@type": "Person", "@id": PERSON_ID, name: site.name, url: site.url },
         publisher: { "@id": PERSON_ID },
         ...(project.githubUrl && { codeRepository: project.githubUrl }),
+        // what visitors can take away: the Claude skill, how to use it, and the prompt
+        hasPart: [
+          ...(project.attachments ?? [])
+            .filter((a) => a.id)
+            .map((a) => ({
+              "@type": "MediaObject",
+              name: a.label,
+              description: `Claude skill for ${project.title}, as a ZIP file to add to Claude or Claude Code.`,
+              encodingFormat: "application/zip",
+              contentSize: `${a.bytes} B`,
+              contentUrl: absoluteUrl(`/projects/${project.slug}/download/${a.id}`),
+              isAccessibleForFree: true,
+            })),
+          ...(project.guide ? [{ "@type": "CreativeWork", name: `How to use the ${project.title} skill`, text: storyParagraphs(project.guide).join("\n") }] : []),
+          ...(project.prompt ? [{ "@type": "CreativeWork", name: `AI prompt for ${project.title}`, text: project.prompt }] : []),
+        ],
+        isAccessibleForFree: true,
         ...(project.demoUrl && { workExample: { "@type": "WebPage", url: absoluteUrl(project.demoUrl) } }),
         ...(media.type === "video" && {
           video: {
@@ -141,7 +183,7 @@ export default async function ProjectPage({ params }: Props) {
 
           <ProjectFrame project={project} priority />
 
-          <div className="project__body glass glass--strong">
+          <div className="project__body paper">
             <div className="project__text">
               <ProjectStory project={project} />
             </div>

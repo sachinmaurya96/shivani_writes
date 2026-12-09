@@ -18,12 +18,12 @@ export function PromptCard({ prompt }: { prompt: string }) {
   };
 
   return (
-    <section className="prompt" aria-labelledby="prompt-title">
+    <section className="prompt paper" aria-labelledby="prompt-title">
       <div className="prompt__head">
         <div>
           <p className="garden-head__eyebrow">the words behind it</p>
           <h2 id="prompt-title" className="prompt__title">
-            The <em>prompt</em>
+            The <em>AI prompt</em>
           </h2>
         </div>
         <button type="button" className="prompt__copy" onClick={copy} aria-live="polite">

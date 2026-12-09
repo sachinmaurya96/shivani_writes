@@ -5,6 +5,7 @@ import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/r
 import { BubbleMenu, FloatingMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, useState } from "react";
+import { looksLikeMarkdown, markdownToHtml } from "@/lib/markdown-paste";
 import type { StoryDoc } from "@/lib/types";
 import { DividerIcon, LinkIcon, ListIcon, NumberedListIcon, PlusIcon, QuoteIcon } from "../Icons";
 
@@ -57,6 +58,7 @@ export function StoryEditor({ id, labelledBy, value, onChange, invalid, placehol
   const [linking, setLinking] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
 
+  const editorRef = useRef<Editor | null>(null);
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -73,10 +75,23 @@ export function StoryEditor({ id, labelledBy, value, onChange, invalid, placehol
       }),
     ],
     content: value ?? "",
-    editorProps: { attributes: { class: "story-editor__page", role: "textbox", "aria-multiline": "true", "aria-labelledby": labelledBy } },
+    editorProps: {
+      attributes: { class: "story-editor__page", role: "textbox", "aria-multiline": "true", "aria-labelledby": labelledBy },
+      // Markdown pasted as plain text (a chat assistant's copy button) becomes titles, lists and quotes
+      handlePaste: (view, event) => {
+        const text = event.clipboardData?.getData("text/plain") ?? "";
+        if (event.clipboardData?.getData("text/html") || !looksLikeMarkdown(text) || !editorRef.current) return false;
+        editorRef.current.commands.insertContent(markdownToHtml(text));
+        return true;
+      },
+    },
     // the editor builds attributes as bare objects with no prototype, which can't be sent to the server as they are
     onUpdate: ({ editor }) => changed.current(JSON.parse(JSON.stringify(editor.getJSON())) as StoryDoc),
   });
+
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   const active = useEditorState({
     editor,

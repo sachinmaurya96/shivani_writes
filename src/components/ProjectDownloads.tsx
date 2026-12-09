@@ -9,10 +9,10 @@ export function ProjectDownloads({ project }: { project: Project }) {
   const files = (project.attachments ?? []).filter((a) => a.id);
   if (!files.length) return null;
   return (
-    <section className="downloads glass glass--strong" aria-labelledby="downloads-title">
+    <section className="downloads paper" aria-labelledby="downloads-title">
       <p className="garden-head__eyebrow">take it home</p>
       <h2 id="downloads-title" className="downloads__title">
-        Downloads
+        Get the <em>Claude skill</em>
       </h2>
       <ul className="downloads__list">
         {files.map((a) => (
@@ -33,7 +33,7 @@ export function ProjectDownloads({ project }: { project: Project }) {
       </ul>
       {project.guide && (
         <div className="downloads__guide project__text">
-          <h3 className="downloads__guide-title">How to use it</h3>
+          <h3 className="downloads__guide-title">How to use this skill</h3>
           <Blocks blocks={project.guide.content} />
         </div>
       )}

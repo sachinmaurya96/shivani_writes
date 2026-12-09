@@ -54,7 +54,7 @@ export default async function Home() {
               "@type": "WebPage",
               "@id": `${site.url}#home`,
               url: site.url,
-              name: `${site.name} · Projects made with AI`,
+              name: site.title,
               description: site.description,
               isPartOf: { "@id": WEBSITE_ID },
               about: { "@id": PERSON_ID },
