@@ -12,6 +12,8 @@ import type { Project } from "./types";
 export interface PageSeo {
   /** Shown as "<title> · Shivani Maurya"; omit on the home page */
   title?: string;
+  /** Leave the name off (a long title would push the words that matter out of the search result) */
+  bare?: boolean;
   /** The heading used in link previews, if it should differ from the title */
   socialTitle?: string;
   description: string;
@@ -37,7 +39,7 @@ export function pageMetadata(page: PageSeo): Metadata {
   const socialTitle = page.socialTitle ?? page.title ?? site.title;
   const type = page.type ?? "website";
   return {
-    ...(page.title && { title: page.title }),
+    ...(page.title && { title: page.bare ? { absolute: page.title } : page.title }),
     description: page.description,
     alternates: { canonical: page.path, types: { "application/rss+xml": [{ url: FEED.url, title: FEED.title }] } },
     openGraph: {

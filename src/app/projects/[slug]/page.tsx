@@ -22,6 +22,12 @@ const coverOf = (p: Project) => (p.media.type === "video" ? p.media.poster : p.m
 const videoType = (src: string) => (src.toLowerCase().split("?")[0].endsWith(".webm") ? "video/webm" : "video/mp4");
 const hasSkill = (p: Project) => (p.attachments ?? []).some((a) => a.id);
 
+/** What search results show: "(Claude Skill)" added when the title doesn't say so, and the site's name only while it all fits. */
+function searchTitle(p: Project) {
+  const title = hasSkill(p) && !/claude skill/i.test(p.title) && p.title.length <= 46 ? `${p.title} (Claude Skill)` : p.title;
+  return { title, bare: `${title} · ${site.name}`.length > 65 };
+}
+
 /** The summary, plus what the page offers (a skill, a prompt, a demo) while it still fits a search result. */
 function searchDescription(p: Project) {
   const extras = [
@@ -59,7 +65,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { media } = project;
   return {
     ...pageMetadata({
-      title: hasSkill(project) ? `${project.title} (Claude Skill)` : project.title,
+      ...searchTitle(project),
       socialTitle: project.title,
       description: searchDescription(project),
       path: `/projects/${project.slug}`,

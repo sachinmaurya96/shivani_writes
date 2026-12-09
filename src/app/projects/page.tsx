@@ -6,7 +6,7 @@ import { collectionMetadata } from "@/lib/seo";
 export const revalidate = 60;
 
 const description =
-  "AI projects with live demos: living scenes, playful tools and interactive experiments, each with its code, the AI prompt that made it and often a free Claude skill.";
+  "AI projects with live demos: living scenes, playful tools and web experiments, each with its code, the AI prompt behind it and often a free Claude skill.";
 
 export async function generateMetadata(): Promise<Metadata> {
   return collectionMetadata({ title: "AI Projects with Live Demos", description, path: "/projects", projects: await getProjects() });
