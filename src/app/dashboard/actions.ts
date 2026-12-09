@@ -23,7 +23,9 @@ import { checkDraft, readDraft, type DraftErrors } from "@/lib/project-draft";
 import { LIMITS, withinLimits } from "@/lib/rate-limit";
 import { isSameOrigin, visitorKey } from "@/lib/request";
 import { checkTrack } from "@/lib/track-draft";
-import { createTrack, deleteTrackRecord, isTrackId, TRACKS_TAG, updateTrackDetails } from "@/lib/tracks";
+import { relaxTracks } from "@/lib/relax";
+import { settingsReady } from "@/lib/settings";
+import { createTrack, deleteTrackRecord, isTrackId, setTrackHidden, TRACKS_TAG, updateTrackDetails, uploadedTrackId } from "@/lib/tracks";
 import { uploadLimits } from "@/lib/uploads";
 
 export type LoginState = { error: string } | undefined;
@@ -235,4 +237,20 @@ export async function removeTrack(id: string) {
   const upload = await deleteTrackRecord(id);
   tidyAfter(upload ? [upload] : []);
   refreshTracks();
+}
+
+/** Shows or hides a track in the relaxation room: `id` is a built-in track's id, or an uploaded track's. */
+export async function showTrack(id: string, show: boolean): Promise<TrackState> {
+  if (!(await isAdminRequest())) return { ok: false, error: SIGNED_OUT };
+  const roomId = relaxTracks.some((t) => t.id === id) ? id : isTrackId(id) ? uploadedTrackId(id) : null;
+  if (!roomId) return { ok: false, error: "That track couldn't be found." };
+  try {
+    if (!(await settingsReady())) return { ok: false, error: "One setup step first: run supabase/migrations/20261210120000_site_settings.sql in Supabase." };
+    await setTrackHidden(roomId, !show);
+  } catch (problem) {
+    console.error("Showing or hiding a track failed.", problem instanceof Error ? problem.message : problem);
+    return { ok: false, error: "That didn't save. Wait a moment and try again." };
+  }
+  refreshTracks();
+  return { ok: true };
 }

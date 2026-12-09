@@ -4,7 +4,7 @@ import { RelaxRoom } from "@/components/relax/RelaxRoom";
 import { absoluteUrl } from "@/lib/format";
 import { relaxTracks } from "@/lib/relax";
 import { breadcrumbs, pageMetadata, WEBSITE_ID } from "@/lib/seo";
-import { getRelaxTracks } from "@/lib/tracks";
+import { relaxPlaylist } from "@/lib/tracks";
 
 // refreshed the moment a track changes in the dashboard; hourly as a safety net
 export const revalidate = 60;
@@ -16,10 +16,10 @@ const image = { url: "/images/relax/night-meadow.webp", width: 1254, height: 125
 
 export const metadata: Metadata = pageMetadata({ title, description, path: "/relax", image });
 
-/** Your uploaded music first, then the built-in track and night sounds (which play even if the database can't be reached). */
+/** Your uploaded music first, then the built-in track and night sounds, minus any hidden in the dashboard (the built-ins play even if the database can't be reached). */
 async function playlist() {
   try {
-    return [...(await getRelaxTracks()), ...relaxTracks];
+    return await relaxPlaylist();
   } catch (problem) {
     console.error("The uploaded tracks couldn't load.", problem instanceof Error ? problem.message : problem);
     return relaxTracks;

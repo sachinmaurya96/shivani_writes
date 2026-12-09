@@ -6,6 +6,7 @@ import { checkTrack, TRACK_LIMITS } from "@/lib/track-draft";
 import { PenIcon, TrashIcon } from "../Icons";
 import { ActionButton } from "./ActionButton";
 import { fileSize } from "./AttachmentsField";
+import { TrackSwitch } from "./TrackSwitch";
 
 export interface TrackRowData {
   id: string;
@@ -19,8 +20,8 @@ export interface TrackRowData {
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
 
-/** One uploaded track: listen to it, change its title or description, or delete it. */
-export function TrackRow({ track }: { track: TrackRowData }) {
+/** One uploaded track: listen to it, show or hide it in the room, change its title or description, or delete it. */
+export function TrackRow({ track, shown }: { track: TrackRowData; shown: boolean }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(track.title);
   const [description, setDescription] = useState(track.description ?? "");
@@ -71,6 +72,7 @@ export function TrackRow({ track }: { track: TrackRowData }) {
         )}
       </div>
       <div className="studio-row__actions">
+        <TrackSwitch id={track.id} title={track.title} shown={shown} />
         {editing ? (
           <>
             <button type="button" className="chip-button" disabled={pending} onClick={save}>

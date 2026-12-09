@@ -3,7 +3,8 @@ import { unstable_cache } from "next/cache";
 import { requireAdmin } from "./auth";
 import { db, StoreError } from "./db";
 import { checkedAudio } from "./media-store";
-import type { Track } from "./relax";
+import { relaxTracks, type Track } from "./relax";
+import { readSetting, writeSetting } from "./settings";
 import type { TrackDetails } from "./track-draft";
 import type { UploadLimits } from "./types";
 
@@ -59,7 +60,7 @@ const cachedTracks = unstable_cache(selectTracks, ["relax-tracks", "v1"], { tags
 /** The uploaded music, ready for the relaxation room's player. */
 export async function getRelaxTracks(): Promise<Track[]> {
   return (await cachedTracks()).map((t) => ({
-    id: `upload-${t.id}`,
+    id: uploadedTrackId(t.id),
     kind: "file",
     src: t.src,
     title: t.title,
@@ -114,4 +115,39 @@ export async function deleteTrackRecord(id: string) {
   const { data, error } = await db().from("tracks").delete().eq("id", id).select("audio_public_id");
   if (error) throw new StoreError("Deleting a track", error);
   return (data as { audio_public_id: string }[])[0]?.audio_public_id ?? null;
+}
+
+/* Showing and hiding tracks */
+
+const HIDDEN = "hidden_tracks";
+/** The relaxation room's id for an uploaded track (built-in tracks use their own, e.g. "suzume") */
+export const uploadedTrackId = (id: string) => `upload-${id}`;
+
+const cachedHidden = unstable_cache(async () => {
+  const ids = await readSetting<unknown>(HIDDEN, []);
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+}, ["hidden-tracks", "v1"], { tags: [TRACKS_TAG], revalidate: 60 });
+
+/** Ids of the tracks kept out of the relaxation room. */
+export const hiddenTracks = () => cachedHidden();
+
+/** Everything the relaxation room plays, in order: uploads first, then the built-in music and night sounds. */
+export async function relaxPlaylist(): Promise<Track[]> {
+  const hidden = new Set(await hiddenTracks());
+  const all = [...(await getRelaxTracks()), ...relaxTracks];
+  const shown = all.filter((t) => !hidden.has(t.id));
+  // a room with nothing to play would be broken, so it keeps the built-ins then
+  return shown.length ? shown : relaxTracks;
+}
+
+/** Shows or hides one track (uploaded or built-in) in the relaxation room. */
+export async function setTrackHidden(id: string, hidden: boolean) {
+  await requireAdmin();
+  const now = new Set(await readSetting<string[]>(HIDDEN, []));
+  if (hidden) now.add(id);
+  else now.delete(id);
+  // forget tracks that no longer exist, so the list doesn't grow forever
+  const uploads = new Set((await selectTracks()).map((t) => uploadedTrackId(t.id)));
+  const known = (x: string) => uploads.has(x) || relaxTracks.some((t) => t.id === x);
+  await writeSetting(HIDDEN, [...now].filter(known));
 }

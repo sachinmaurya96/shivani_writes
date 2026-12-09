@@ -7,15 +7,16 @@ import { TRACKS_TAG } from "./tracks";
 
 /**
  * A fingerprint of everything the public pages show: published projects, the
- * relaxation tracks and the approved memories. It changes whenever any of them
- * is added, edited or removed, wherever that happened (this copy of the site,
- * another one, or the database itself).
+ * relaxation tracks (and which are hidden) and the approved memories. It
+ * changes whenever any of them is added, edited or removed, wherever that
+ * happened (this copy of the site, another one, or the database itself).
  */
 async function fingerprint() {
   const sources = [
     { table: "projects", stamp: "updated_at", filter: ["status", "published"] },
     { table: "tracks", stamp: "updated_at" },
     { table: "memories", stamp: "reviewed_at", filter: ["status", "approved"] },
+    { table: "site_settings", stamp: "updated_at" },
   ] as const;
   const parts = await Promise.all(
     sources.map(async (source) => {

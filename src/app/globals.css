@@ -6155,6 +6155,37 @@ body:has(.relax) .footer .socials a {
   overflow-wrap: anywhere;
 }
 
+/* the dashboard's music: uploaded and built-in tracks, each shown or hidden in the room */
+.studio-section__title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 34px 0 12px;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: var(--t-xl);
+}
+.studio-section__count {
+  font-family: inherit;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+.studio-section__hint {
+  margin: -4px 0 14px;
+  font-size: var(--t-sm);
+  color: var(--ink-soft);
+}
+.track-switch {
+  display: grid;
+  flex-basis: 100%;
+  justify-items: end;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+.track-row[data-hidden] .track-row__body {
+  opacity: 0.55;
+}
+
 /* the dashboard's music */
 .track-uploader {
   display: grid;
