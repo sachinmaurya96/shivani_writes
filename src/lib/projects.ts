@@ -17,7 +17,7 @@ export const sampleProjects: Project[] = [
       "A still painting of a Japanese garden, brought to life in WebGL: blossoms sway, the pond ripples, koi swim and petals fall wherever you click.",
     description: [
       "I started with one painting of a castle garden in spring and asked for it to breathe. Instead of rebuilding the scene in 3D, the painting itself became the stage: a shader reads its depth, its pond and its tree, then moves each part the way it would move in real life.",
-      "Move your cursor and you look around the garden in depth, near blossoms sliding against the far mountains. The waterfall pours, mist drifts through the valley and the lanterns flicker. Real 3D petals, butterflies and koi live on top of it, and in autumn the whole painting turns to maple fire.",
+      "Move your cursor and you look around the garden in depth, near blossoms sliding against the far mountains. The waterfall pours, mist drifts through the valley and the lanterns flicker. Real 3D petals, butterflies and koi live on top of it, in autumn the whole painting turns to maple fire, and in winter snow settles on the blossoms and drifts down past you.",
       "It runs in the browser at 60 frames a second, lowers its own resolution on slower devices, and falls back to the still painting when WebGL isn't available.",
     ],
     media: {
@@ -43,7 +43,7 @@ export const sampleProjects: Project[] = [
       "A little instant camera in the garden. Smile into the lens and a flower-framed print slides out, develops in your hands and waits for your words.",
     description: [
       "The camera is drawn entirely in CSS, with your live face showing inside the lens. Press the shutter and a print slides out of the slot, flies onto the board and develops like real instant film, from milky white to colour.",
-      "Each print gets a garland of sakura, wisteria or maple, drawn as SVG so the same flowers appear on screen and in the downloaded picture. Write a few good words on it, drag it around, save it as a PNG, or pin it to the memory wall for everyone.",
+      "Each print gets a garland of sakura, wisteria, maple or snow, drawn as SVG so the same flowers appear on screen and in the downloaded picture. Write a few good words on it, drag it around, save it as a PNG, or pin it to the memory wall for everyone.",
     ],
     media: { type: "image", src: "/projects/memory-booth.webp", alt: "A pink instant camera beside a board with a flower-framed print", width: 1600, height: 1000 },
     demoUrl: "/memory",

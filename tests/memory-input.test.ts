@@ -64,8 +64,9 @@ describe("checkMemory", () => {
     expect(error(valid({ photo: 42 }))).toMatch(/photo/);
   });
 
-  it("only takes the three frames", () => {
+  it("only takes the four frames", () => {
     expect(error(valid({ frame: "rose" }))).toMatch(/frame/);
+    for (const frame of ["sakura", "wisteria", "maple", "snow"]) expect(error(valid({ frame }))).toBeNull();
     expect(error(valid({ frame: undefined }))).toMatch(/frame/);
   });
 

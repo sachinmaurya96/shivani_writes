@@ -307,7 +307,7 @@ export function Pond({ maps, koiCount = 6, petalCount = 16 }: { maps: PlateMaps;
         [f.x, f.y] = randomSpot(0.85);
       }
       fpose.setXYZW(i, f.x, f.y, f.angle, f.size * s * 1.6);
-      fmeta.setXYZW(i, f.phase, 0, f.alpha * 0.95, maps.depth(f.x, f.y));
+      fmeta.setXYZW(i, f.phase, 0, f.alpha * 0.95 * (1 - bus.winterNow), maps.depth(f.x, f.y));
     });
     fpose.needsUpdate = fmeta.needsUpdate = true;
   });

@@ -2,42 +2,82 @@
 
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSeason } from "../SeasonProvider";
 import { Backdrop } from "./Backdrop";
 import { Birds } from "./Birds";
 import { bus } from "./bus";
 import { Bokeh, Butterflies, Motes } from "./Life";
 import { paintPetal } from "./paint";
-import { LEAF, PETAL } from "./palettes";
+import { LEAF, PETAL, SNOW } from "./palettes";
 import { CAMERA_Z, FOV, Petals } from "./Petals";
 import { buildPlateMaps, PLATE, plateUniforms, type PlateMaps } from "./plate";
 import { Pond } from "./Pond";
-import { mapleGeometry, ndcToPlane, petalGeometry, toTexture } from "./utils";
+import { dotTexture, mapleGeometry, ndcToPlane, petalGeometry, snowGeometry, toTexture } from "./utils";
 
-/** Loads the painting and reads its depth, pond and foliage maps. */
+export type Paintings = { spring?: THREE.Texture; winter?: THREE.Texture };
+
+/**
+ * Reads the depth, pond and foliage maps from a small copy of the painting, and
+ * loads the painting itself for the season on show: the spring one (autumn is
+ * recoloured from it in the shader) or the winter one. The other loads when
+ * someone reaches for the season switch, or when the season changes.
+ */
 function usePlate() {
-  const [plate, setPlate] = useState<{ image: THREE.Texture; maps: PlateMaps } | null>(null);
+  const { season } = useSeason();
+  const [maps, setMaps] = useState<PlateMaps | null>(null);
+  const [art, setArt] = useState<Paintings>({});
+  const started = useRef(new Set<keyof Paintings>());
+
   useEffect(() => {
     let alive = true;
-    new THREE.TextureLoader().load(PLATE.src, (image) => {
-      if (!alive) return image.dispose();
-      image.flipY = false; // image coords run from the top, like the regions in plate.ts
-      image.minFilter = THREE.LinearMipmapLinearFilter;
-      image.needsUpdate = true;
-      setPlate({ image, maps: buildPlateMaps(image.image as HTMLImageElement) });
+    new THREE.ImageLoader().load(PLATE.mapsSrc, (img) => {
+      if (alive) setMaps(buildPlateMaps(img));
     });
     return () => {
       alive = false;
     };
   }, []);
+  useEffect(() => () => maps?.texture.dispose(), [maps]);
+
+  const load = useCallback((which: keyof Paintings) => {
+    if (started.current.has(which)) return;
+    started.current.add(which);
+    new THREE.TextureLoader().load(which === "winter" ? PLATE.winterSrc : PLATE.src, (t) => {
+      t.flipY = false; // image coords run from the top, like the regions in plate.ts
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.needsUpdate = true;
+      setArt((a) => ({ ...a, [which]: t }));
+    });
+  }, []);
+
+  useEffect(() => {
+    load(season === "winter" ? "winter" : "spring");
+  }, [season, load]);
+  useEffect(() => {
+    bus.prefetchArt = () => {
+      load("spring");
+      load("winter");
+    };
+    return () => {
+      bus.prefetchArt = null;
+    };
+  }, [load]);
+
+  // textures are let go when the garden goes, not while it runs
+  const latest = useRef(art);
+  useEffect(() => {
+    latest.current = art;
+  }, [art]);
   useEffect(
     () => () => {
-      plate?.image.dispose();
-      plate?.maps.texture.dispose();
+      latest.current.spring?.dispose();
+      latest.current.winter?.dispose();
     },
-    [plate]
+    []
   );
-  return plate;
+
+  return maps && (art.spring || art.winter) ? { maps, art } : null;
 }
 
 /** Lowers the resolution on devices that can't keep up. Never raises it again, to avoid flicker. */
@@ -69,7 +109,10 @@ function World() {
   const petalGeo = useMemo(() => petalGeometry(), []);
   const petalMap = useMemo(() => toTexture(paintPetal()), []);
   const leafGeo = useMemo(() => mapleGeometry(), []);
+  const snowGeo = useMemo(() => snowGeometry(), []);
+  const snowMap = useMemo(() => dotTexture(), []);
   useEffect(() => () => petalMap.dispose(), [petalMap]);
+  useEffect(() => () => snowMap.dispose(), [snowMap]);
 
   useEffect(() => {
     plateUniforms.uRes.value.set(size.width, size.height);
@@ -85,6 +128,7 @@ function World() {
 
     // season + wind
     bus.seasonNow += (bus.season - bus.seasonNow) * Math.min(1, d * 1.6);
+    bus.winterNow += (bus.winter - bus.winterNow) * Math.min(1, d * 1.6);
     bus.gust *= Math.pow(0.25, d);
     const breeze = -0.45 + Math.sin(t * 0.23) * 0.3 + Math.sin(t * 0.71) * 0.12;
     bus.wind = breeze + (bus.pointerActive ? bus.pointer.x * 0.9 : 0) + bus.gust;
@@ -118,7 +162,7 @@ function World() {
       <directionalLight position={[6, 8, 6]} intensity={1.7} color="#fff1e2" />
       {plate && (
         <>
-          <Backdrop image={plate.image} maps={plate.maps} />
+          <Backdrop art={plate.art} maps={plate.maps} />
           <Pond maps={plate.maps} koiCount={mobile ? 4 : 6} petalCount={mobile ? 10 : 18} />
           <Birds maps={plate.maps} />
         </>
@@ -131,7 +175,7 @@ function World() {
         autumn={PETAL.autumn}
         size={[0.11, 0.19]}
         fall={0.55}
-        weight={(season) => 1 - season * 0.82}
+        weight={(autumn, winter) => (1 - autumn * 0.82) * (1 - winter)}
         seed={3}
       />
       <Petals
@@ -141,8 +185,20 @@ function World() {
         autumn={LEAF.autumn}
         size={[0.16, 0.28]}
         fall={0.8}
-        weight={(season) => season}
+        weight={(autumn, winter) => autumn * (1 - winter)}
         seed={4}
+      />
+      <Petals
+        count={mobile ? 220 : 400}
+        geometry={snowGeo}
+        map={snowMap}
+        spring={SNOW}
+        autumn={SNOW}
+        size={[0.07, 0.16]}
+        fall={0.42}
+        weight={(_, winter) => winter}
+        seed={5}
+        glow={0.9}
       />
       <Butterflies count={mobile ? 4 : 7} />
       <Motes count={mobile ? 80 : 150} />

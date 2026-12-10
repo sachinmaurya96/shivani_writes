@@ -19,7 +19,7 @@ export const MEMORY_RULES = {
   bodyBytes: 700 * 1024,
 };
 
-export const FRAMES: MemoryFrame[] = ["sakura", "wisteria", "maple"];
+export const FRAMES: MemoryFrame[] = ["sakura", "wisteria", "maple", "snow"];
 const MAX_SEED = 2147483647;
 
 export interface MemorySubmission {

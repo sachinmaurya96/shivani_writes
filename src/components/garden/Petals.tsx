@@ -23,16 +23,18 @@ interface PetalsProps {
   autumn: string[];
   size: [number, number];
   fall: number;
-  /** fraction of particles that should be alive for a given season (0..1) */
-  weight: (season: number) => number;
+  /** fraction of particles that should be alive for a given autumn and winter amount (0..1 each) */
+  weight: (autumn: number, winter: number) => number;
   seed: number;
+  /** how much they shine on their own; snow glows, leaves barely */
+  glow?: number;
 }
 
 /**
  * Petals or leaves falling from the canopy overhead. They ride the wind,
  * tumble, dodge the cursor and burst out wherever you click.
  */
-export function Petals({ count, geometry, map, spring, autumn, size, fall, weight, seed }: PetalsProps) {
+export function Petals({ count, geometry, map, spring, autumn, size, fall, weight, seed, glow }: PetalsProps) {
   const material = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
@@ -41,11 +43,11 @@ export function Petals({ count, geometry, map, spring, autumn, size, fall, weigh
         roughness: 0.55,
         emissive: map ? "#fff0f4" : "#ffffff",
         emissiveMap: map ?? null,
-        emissiveIntensity: map ? 0.38 : 0.2,
+        emissiveIntensity: glow ?? (map ? 0.38 : 0.2),
         // drawn with the other see-through layers, after the koi and birds
         transparent: true,
       }),
-    [map]
+    [map, glow]
   );
   const mesh = useMemo(() => {
     const m = makeInstanced(geometry, material, count);
@@ -63,11 +65,12 @@ export function Petals({ count, geometry, map, spring, autumn, size, fall, weigh
       vx: f(), vy: f(), vz: f(),
       rx: f(), ry: f(), rz: f(),
       wx: f(), wy: f(), wz: f(),
-      scale: f(), phase: f(), luck: f(),
+      scale: f(), phase: f(), luck: f(), grow: f(),
       state: new Uint8Array(count),
       rand,
     };
     for (let i = 0; i < count; i++) {
+      s.grow[i] = 1;
       s.luck[i] = rand();
       s.phase[i] = rand() * Math.PI * 2;
       s.scale[i] = size[0] + rand() * (size[1] - size[0]);
@@ -107,13 +110,14 @@ export function Petals({ count, geometry, map, spring, autumn, size, fall, weigh
     }
     sim.pz[i] = z;
     sim.vx[i] = sim.vy[i] = sim.vz[i] = 0;
+    sim.grow[i] = 1;
     sim.state[i] = FLY;
   };
 
   useFrame((state, dtRaw) => {
     const d = Math.min(dtRaw, 0.05) * (bus.reduced ? 0.3 : 1);
     const t = state.clock.elapsedTime;
-    const w = weight(bus.seasonNow);
+    const w = weight(bus.seasonNow, bus.winterNow);
     const aspect = state.size.width / state.size.height;
 
     if (!ready.current) {
@@ -128,10 +132,12 @@ export function Petals({ count, geometry, map, spring, autumn, size, fall, weigh
     for (const b of bus.bursts) {
       if (b.id <= lastBurst.current) continue;
       lastBurst.current = b.id;
-      // leaves only burst in autumn, petals mostly in spring
+      // leaves only burst in autumn, snow in winter, petals mostly in spring
       const n = Math.round(30 * w);
       for (let k = 0; k < n; k++) {
-        const i = Math.floor(sim.rand() * count);
+        // pick one that belongs to this season, or it would shrink away mid-burst
+        let i = Math.floor(sim.rand() * count);
+        for (let tries = 0; sim.luck[i] >= w && tries < 12; tries++) i = Math.floor(sim.rand() * count);
         const a = sim.rand() * Math.PI * 2;
         const sp = 1.5 + sim.rand() * 3;
         sim.px[i] = b.pos.x;
@@ -140,6 +146,7 @@ export function Petals({ count, geometry, map, spring, autumn, size, fall, weigh
         sim.vx[i] = Math.cos(a) * sp;
         sim.vy[i] = Math.sin(a) * sp + 1.2;
         sim.vz[i] = (sim.rand() - 0.5) * 2;
+        sim.grow[i] = 1;
         sim.state[i] = FLY;
       }
     }
@@ -195,9 +202,15 @@ export function Petals({ count, geometry, map, spring, autumn, size, fall, weigh
         else sim.state[i] = HIDDEN;
       }
 
+      // out of season: shrink away over a second or so rather than finish the fall
+      if (sim.luck[i] >= w) {
+        sim.grow[i] -= d * 0.8;
+        if (sim.grow[i] <= 0) sim.state[i] = HIDDEN;
+      }
+
       dummy.position.set(sim.px[i], sim.py[i], sim.pz[i]);
       dummy.rotation.set(sim.rx[i], sim.ry[i], sim.rz[i]);
-      dummy.scale.setScalar(sim.state[i] === HIDDEN ? 0 : sim.scale[i]);
+      dummy.scale.setScalar(sim.state[i] === HIDDEN ? 0 : sim.scale[i] * Math.min(1, Math.max(0, sim.grow[i])));
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }

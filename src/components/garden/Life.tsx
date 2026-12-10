@@ -184,6 +184,8 @@ export function Butterflies({ count = 7 }: { count?: number }) {
       f.left.rotation.z = -angle;
 
       f.mat.color.copy(tmp.white).lerp(tmp.warm, bus.seasonNow * 0.6);
+      // butterflies shelter from the snow
+      f.group.visible = bus.winterNow < 0.5;
     });
   });
 
@@ -226,13 +228,17 @@ export function Motes({ count = 150 }: { count?: number }) {
   }, [count]);
   useDispose(geo, mat, ...(mat.map ? [mat.map] : []));
 
-  const tint = useMemo(() => ({ spring: new THREE.Color(MOTE.spring), autumn: new THREE.Color(MOTE.autumn), now: new THREE.Color() }), []);
+  const tint = useMemo(
+    () => ({ spring: new THREE.Color(MOTE.spring), autumn: new THREE.Color(MOTE.autumn), winter: new THREE.Color(MOTE.winter), now: new THREE.Color() }),
+    []
+  );
 
   useFrame((state) => {
     const t = state.clock.elapsedTime * (bus.reduced ? 0.25 : 1);
     const p = geo.attributes.position as THREE.BufferAttribute;
     const c = geo.attributes.color as THREE.BufferAttribute;
     tint.now.copy(tint.spring).lerp(tint.autumn, bus.seasonNow);
+    tint.now.lerp(tint.winter, bus.winterNow);
     for (let i = 0; i < count; i++) {
       const o = i * 1.37;
       p.setXYZ(
@@ -255,6 +261,7 @@ export function Motes({ count = 150 }: { count?: number }) {
 
 interface Blur {
   sprite: THREE.Sprite;
+  opacity: number;
   vx: number;
   vy: number;
   spin: number;
@@ -271,7 +278,7 @@ export function Bokeh({ count = 5 }: { count?: number }) {
       const s = 0.5 + rand() * 0.6;
       sprite.scale.set(s, s, 1);
       sprite.renderOrder = 10;
-      return { sprite, vx: 0, vy: -0.12 - rand() * 0.12, spin: (rand() - 0.5) * 0.6 };
+      return { sprite, opacity: mat.opacity, vx: 0, vy: -0.12 - rand() * 0.12, spin: (rand() - 0.5) * 0.6 };
     });
     return { list, map, rand };
   }, [count]);
@@ -302,6 +309,7 @@ export function Bokeh({ count = 5 }: { count?: number }) {
       p.y += b.vy * dt;
       const mat = b.sprite.material as THREE.SpriteMaterial;
       mat.rotation += b.spin * dt;
+      mat.opacity = b.opacity * (1 - bus.winterNow); // no blossom drifting past in winter
       const hh = TAN * (CAMERA_Z - p.z);
       if (p.y < -hh - 0.8 || Math.abs(p.x) > hh * aspect + 1.5) spawn(b, false);
     }

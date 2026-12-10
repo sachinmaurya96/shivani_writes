@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useRef } from "react";
 import { bus } from "./garden/bus";
-import { frameArt } from "./memory/frames";
+import { frameArt, SEASON_FRAME } from "./memory/frames";
 import { useSeason } from "./SeasonProvider";
 
 /**
@@ -14,7 +14,7 @@ import { useSeason } from "./SeasonProvider";
 export function MoonGate({ src, alt }: { src: string; alt: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const lastPetals = useRef(0);
-  const flowers = useSeason().season === "autumn" ? "maple" : "sakura";
+  const flowers = SEASON_FRAME[useSeason().season];
 
   const onEnter = () => {
     const el = ref.current;

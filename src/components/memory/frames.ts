@@ -2,6 +2,7 @@
 // shows on screen and in the downloaded picture. Each print gets its own seed,
 // so no two garlands are quite alike.
 
+import type { Season } from "@/lib/season";
 import type { MemoryFrame } from "@/lib/types";
 
 export type FrameStyle = MemoryFrame;
@@ -10,7 +11,11 @@ export const FRAMES: { id: FrameStyle; label: string; swatch: string }[] = [
   { id: "sakura", label: "Sakura", swatch: "#f7a8c2" },
   { id: "wisteria", label: "Wisteria", swatch: "#a98be0" },
   { id: "maple", label: "Maple", swatch: "#e8642c" },
+  { id: "snow", label: "Snow", swatch: "#9cc3e6" },
 ];
+
+/** The garland each season suggests (the booth starts with it, the moon gate wears it). */
+export const SEASON_FRAME: Record<Season, FrameStyle> = { sakura: "sakura", autumn: "maple", winter: "snow" };
 
 /** A print is laid out on a 640 × 800 card with a square photo near the top. */
 export const PRINT = {
@@ -279,7 +284,132 @@ function maple(id: string, rand: Rand) {
   return s + `</g>`;
 }
 
-const ARTISTS: Record<FrameStyle, (id: string, rand: Rand) => string> = { sakura, wisteria, maple };
+/* ---------------- snow ---------------- */
+
+/** A fan of pine needles from one point on a twig. */
+function needles(x: number, y: number, r: number, rot: number, rand: Rand) {
+  let s = `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(rot)})" fill="none" stroke-linecap="round">`;
+  for (let i = 0; i < 15; i++) {
+    const a = ((-80 + i * 11.4 + (rand() - 0.5) * 7) * Math.PI) / 180;
+    const len = r * (0.72 + rand() * 0.32);
+    const ex = Math.sin(a) * len;
+    const ey = -Math.cos(a) * len;
+    s += `<path d="M0 0Q${n(ex * 0.4)} ${n(ey * 0.62)} ${n(ex)} ${n(ey)}" stroke="${i % 3 ? "#2c5a47" : "#43795c"}" stroke-width="2.5"/>`;
+  }
+  return s + `</g>`;
+}
+
+/** Snow settled in a soft heap, always lying flat whatever it rests on. */
+function snowHeap(id: string, x: number, y: number, w: number, rand: Rand) {
+  const h = w * (0.3 + rand() * 0.1);
+  return (
+    `<path d="M${n(x - w / 2)} ${n(y)}C${n(x - w * 0.42)} ${n(y - h * 0.9)} ${n(x - w * 0.14)} ${n(y - h * 1.15)} ${n(x + w * 0.06)} ${n(y - h)}` +
+    `C${n(x + w * 0.3)} ${n(y - h * 1.12)} ${n(x + w * 0.5)} ${n(y - h * 0.6)} ${n(x + w / 2)} ${n(y)}` +
+    `C${n(x + w * 0.2)} ${n(y + h * 0.3)} ${n(x - w * 0.2)} ${n(y + h * 0.32)} ${n(x - w / 2)} ${n(y)}Z" fill="url(#${id}-snow)" stroke="#bcd2e8" stroke-width=".8"/>`
+  );
+}
+
+/** A red camellia, the flower that blooms through the snow, with a crown of golden stamens. */
+function camellia(id: string, x: number, y: number, r: number, rot: number, rand: Rand, snowy: boolean) {
+  const petal = `M0 ${n(-r * 0.08)}C${n(-r * 0.6)} ${n(-r * 0.24)} ${n(-r * 0.7)} ${n(-r * 0.96)} ${n(-r * 0.12)} ${n(-r)}Q0 ${n(-r * 1.04)} ${n(r * 0.12)} ${n(-r)}C${n(r * 0.7)} ${n(-r * 0.96)} ${n(r * 0.6)} ${n(-r * 0.24)} 0 ${n(-r * 0.08)}Z`;
+  let s = `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(rot)})">`;
+  for (let k = 0; k < 5; k++) {
+    s += `<path d="${petal}" transform="rotate(${n(k * 72 + (rand() - 0.5) * 10)})" fill="url(#${id}-camellia)" stroke="#7d0f24" stroke-opacity=".45" stroke-width="1"/>`;
+  }
+  for (let k = 0; k < 5; k++) {
+    s += `<path d="${petal}" transform="rotate(${n(k * 72 + 36 + (rand() - 0.5) * 12)}) scale(.64)" fill="url(#${id}-camellia)" stroke="#7d0f24" stroke-opacity=".4" stroke-width="1"/>`;
+  }
+  s += `<circle r="${n(r * 0.27)}" fill="#f6dc8a"/>`;
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2 + rand() * 0.25;
+    const d = r * (0.1 + rand() * 0.14);
+    s += `<circle cx="${n(Math.cos(a) * d)}" cy="${n(Math.sin(a) * d)}" r="${n(r * 0.05 + 0.5)}" fill="#dfa12a"/>`;
+  }
+  s += `</g>`;
+  return snowy ? s + snowHeap(id, x - r * 0.05, y - r * 0.7, r * 1.05, rand) : s;
+}
+
+/** A little cluster of red winter berries on fine stalks. */
+function berries(id: string, x: number, y: number, rand: Rand) {
+  const dots: [number, number, number][] = [];
+  for (let i = 0; i < 7; i++) {
+    const a = rand() * Math.PI * 2;
+    const d = 4 + rand() * 13;
+    dots.push([x + Math.cos(a) * d, y + Math.sin(a) * d * 0.85, 5.2 + rand() * 1.8]);
+  }
+  let s = "";
+  for (const [bx, by] of dots) s += `<path d="M${n(x)} ${n(y - 16)}L${n(bx)} ${n(by)}" stroke="#6b4a32" stroke-width="1.2"/>`;
+  for (const [bx, by, br] of dots) {
+    s += `<circle cx="${n(bx)}" cy="${n(by)}" r="${n(br)}" fill="url(#${id}-berry)"/><circle cx="${n(bx - br * 0.32)}" cy="${n(by - br * 0.34)}" r="${n(br * 0.26)}" fill="#fff" opacity=".75"/>`;
+  }
+  return s;
+}
+
+/** A six-armed snowflake, in soft blue so it shows on the paper. */
+function snowflake(x: number, y: number, r: number, rot: number) {
+  let arms = "";
+  for (let k = 0; k < 6; k++) {
+    arms += `<path transform="rotate(${k * 60})" d="M0 0V${n(-r)}M${n(-r * 0.3)} ${n(-r * 0.66)}L0 ${n(-r * 0.44)}L${n(r * 0.3)} ${n(-r * 0.66)}"/>`;
+  }
+  return `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(rot)})" stroke="#7fa9d6" stroke-width="${n(Math.max(1.4, r * 0.14))}" stroke-linecap="round" stroke-linejoin="round" fill="none">${arms}</g>`;
+}
+
+function snow(id: string, rand: Rand) {
+  const j = (v: number, by: number) => v + (rand() - 0.5) * by;
+  const top: Curve = [-20, 236, 50, 140, 140, 50, 304, -10];
+  const twig: Curve = [92, 128, 128, 150, 170, 160, 226, 158];
+  const low: Curve = [662, 488, 622, 530, 590, 572, 534, 628];
+  let s = `<defs>
+    <linearGradient id="${id}-snow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".65" stop-color="#f1f6fc"/><stop offset="1" stop-color="#cddff1"/></linearGradient>
+    <radialGradient id="${id}-camellia" cx="50%" cy="92%" r="100%"><stop offset="0" stop-color="#f05a6e"/><stop offset=".55" stop-color="#cf2440"/><stop offset="1" stop-color="#9e132d"/></radialGradient>
+    <radialGradient id="${id}-berry" cx="38%" cy="34%" r="70%"><stop offset="0" stop-color="#ff6b5e"/><stop offset=".6" stop-color="#d42a2a"/><stop offset="1" stop-color="#94161c"/></radialGradient>
+    <filter id="${id}-lift" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#23364d" flood-opacity=".3"/></filter>
+  </defs><g filter="url(#${id}-lift)">`;
+  s += stem(top, 17, 5, "#5a4433") + stem(twig, 8, 3, "#5f4836") + stem(low, 14, 4, "#5a4433");
+
+  // pine needles along the twigs, each fan holding a little snow
+  const heaps: string[] = [];
+  for (const t of [0.06, 0.22, 0.38, 0.54, 0.7, 0.86]) {
+    const [x, y] = along(top, t);
+    const r = j(62 - t * 18, 8);
+    s += needles(x, y, r, j(-28 + t * 40, 14), rand);
+    heaps.push(snowHeap(id, x + 3, y - r * 0.42, r * 0.9, rand));
+  }
+  for (const t of [0.12, 0.4, 0.68, 0.92]) {
+    const [x, y] = along(low, t);
+    const r = j(52, 8);
+    s += needles(x, y, r, j(-50 - t * 20, 14), rand);
+    heaps.push(snowHeap(id, x - 2, y - r * 0.42, r * 0.85, rand));
+  }
+
+  // glossy camellia leaves, then the flowers and berries
+  s += leaf(108, 202, 34, 200, "#2f6044", "#1f4732") + leaf(206, 116, 30, 128, "#376b4b", "#244e37") + leaf(22, 104, 30, -24, "#2f6044", "#1f4732");
+  s += leaf(252, 166, 26, 104, "#376b4b", "#244e37") + leaf(548, 618, 34, -128, "#2f6044", "#1f4732") + leaf(640, 590, 30, 160, "#376b4b", "#244e37");
+  s += camellia(id, j(58, 6), j(168, 6), j(48, 4), j(10, 30), rand, true);
+  s += camellia(id, j(28, 6), j(66, 6), j(34, 4), j(-30, 30), rand, true);
+  s += camellia(id, j(156, 6), j(82, 6), j(40, 4), j(-20, 30), rand, true);
+  s += camellia(id, j(240, 6), j(34, 6), j(26, 3), j(30, 30), rand, false);
+  s += camellia(id, j(606, 6), j(552, 6), j(48, 4), j(-15, 30), rand, true);
+  s += camellia(id, j(562, 6), j(600, 6), j(34, 4), j(25, 30), rand, true);
+  s += camellia(id, j(630, 6), j(632, 6), j(27, 3), j(20, 30), rand, false);
+  s += berries(id, 198, 172, rand) + berries(id, 112, 222, rand) + berries(id, 530, 640, rand);
+  s += heaps.join("");
+
+  for (const [x, y, r] of [
+    [64, 774, 16],
+    [118, 746, 11],
+    [602, 768, 15],
+    [340, 24, 13],
+    [612, 352, 12],
+    [430, 772, 10],
+    [372, 52, 8],
+  ]) {
+    s += snowflake(j(x, 10), j(y, 8), r + rand() * 4, rand() * 60);
+  }
+  return s + `</g>`;
+}
+
+const ARTISTS: Record<FrameStyle, (id: string, rand: Rand) => string> = { sakura, wisteria, maple, snow };
 
 /** The garland for one print, as the inside of an SVG drawn on the 640 × 800 card. */
 export function frameArt(style: FrameStyle, seed: number, id: string) {
