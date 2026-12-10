@@ -82,6 +82,21 @@ export function LeafIcon({ size = 16 }: P) {
   );
 }
 
+export function SnowflakeIcon({ size = 16 }: P) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <g stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" fill="none">
+        {[0, 60, 120].map((r) => (
+          <g key={r} transform={`rotate(${r} 12 12)`}>
+            <path d="M12 2.5v19" />
+            <path d="M9.2 4.6 12 7l2.8-2.4M9.2 19.4 12 17l2.8 2.4" />
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
 export function ArrowIcon({ size = 16 }: P) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">

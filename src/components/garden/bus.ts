@@ -1,4 +1,5 @@
 import type { Vector3 } from "three";
+import { DEFAULT_SEASON } from "@/lib/season";
 
 /** A ring spreading on the pond. Position in image coords, start time on the scene clock. */
 export interface Ripple {
@@ -22,9 +23,13 @@ export const bus = {
   /** Window scroll in px */
   scroll: 0,
   /** Target season: 0 = sakura spring, 1 = autumn */
-  season: 0,
+  season: DEFAULT_SEASON === "autumn" ? 1 : 0,
   /** Smoothed season value the scene actually renders */
-  seasonNow: 0,
+  seasonNow: DEFAULT_SEASON === "autumn" ? 1 : 0,
+  /** Target winter: 0 = not winter, 1 = snow (blends over whatever spring or autumn shows) */
+  winter: DEFAULT_SEASON === "winter" ? 1 : 0,
+  /** Smoothed winter value the scene actually renders */
+  winterNow: DEFAULT_SEASON === "winter" ? 1 : 0,
   /** Extra wind impulse, decays over time */
   gust: 0,
   /** Click positions waiting to become petal bursts in the 3D scene (NDC) */
@@ -37,6 +42,8 @@ export const bus = {
    * in px) they let go gently along a line instead of bursting from a point.
    */
   overlayBursts: [] as { x: number; y: number; amount: number; drift?: number }[],
+  /** Set by the garden: start loading every season's painting (someone's reaching for the switch) */
+  prefetchArt: null as (() => void) | null,
   /** Set by the overlay so a burst can wake it from sleep */
   wakeOverlay: null as (() => void) | null,
   /** Touches on the painting itself (NDC); on the pond they become ripples */

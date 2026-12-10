@@ -10,6 +10,7 @@ import { LiveUpdates } from "@/components/LiveUpdates";
 import { Nav } from "@/components/Nav";
 import { SeasonProvider } from "@/components/SeasonProvider";
 import { SideDock } from "@/components/SideDock";
+import { DEFAULT_SEASON, SEASON_SCRIPT, THEME_COLOR } from "@/lib/season";
 import { DEFAULT_SHARE_IMAGE } from "@/lib/seo";
 import { site, socials } from "@/lib/site";
 
@@ -50,13 +51,16 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#eac4cf",
+  themeColor: THEME_COLOR[DEFAULT_SEASON],
   colorScheme: "light",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-season="sakura" suppressHydrationWarning>
+    <html lang="en" data-season={DEFAULT_SEASON} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: SEASON_SCRIPT }} />
+      </head>
       <body>
         <a href="#main" className="skip-link">
           Skip to content

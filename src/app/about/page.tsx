@@ -34,7 +34,7 @@ function stampArt(key: string): React.CSSProperties {
   const fy = GARDEN_ART.width / GARDEN_ART.height / ((4 / 3) * v.zoom);
   const at = (c: number, f: number) => `${Math.min(100, Math.max(0, ((c - f / 2) / (1 - f)) * 100)).toFixed(1)}%`;
   return {
-    backgroundImage: `url(${GARDEN_ART.src})`,
+    backgroundImage: "var(--garden-art)", // the painting for the season on show
     backgroundSize: `${v.zoom * 100}% auto`,
     backgroundPosition: `${at(v.x, fx)} ${at(v.y, fy)}`,
   };

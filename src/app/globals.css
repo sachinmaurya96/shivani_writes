@@ -2,6 +2,9 @@
    Shivani's garden — design tokens
    ========================================================= */
 :root {
+  /* the garden painting, for anything that frames a corner of it */
+  --garden-art: url("/images/garden/sakura-garden.webp");
+
   /* palette: taken from the portrait and a spring sky */
   --ink: #2a1838;          /* deep plum, all body text */
   --ink-soft: #5d4769;     /* secondary text */
@@ -58,6 +61,21 @@
   --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 24px 60px -24px rgba(120, 60, 20, 0.35);
 }
 
+[data-season="winter"] {
+  --garden-art: url("/images/garden/winter-garden.webp");
+  --ink: #1b2638;
+  --ink-soft: #46536a;
+  --ink-faint: #75829a;
+  --petal: #cfe0f2;
+  --accent: #3b6ea5;
+  --accent-deep: #2b5585;
+  --accent-wash: rgba(59, 110, 165, 0.12);
+  --glass-bg: rgba(248, 252, 255, 0.44);
+  --glass-bg-soft: rgba(248, 252, 255, 0.3);
+  --glass-bg-strong: rgba(248, 252, 255, 0.74);
+  --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 24px 60px -24px rgba(40, 70, 120, 0.35);
+}
+
 /* =========================================================
    Base
    ========================================================= */
@@ -74,6 +92,9 @@ html {
 }
 [data-season="autumn"] {
   background: #e2b597;
+}
+[data-season="winter"] {
+  background: #c7d3df;
 }
 
 body {
@@ -173,6 +194,22 @@ textarea {
     background:
       url("/images/garden/sakura-garden-portrait.webp") 50% 50% / cover no-repeat,
       url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAXACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDnbDyWvTczzXM0iITHbwgxA5+nT6f411WiaOmqafNNCkojE20QJKQrHq3XJ4P4VmaZp1tLGqfvSiqxHnERnI4IyufTj2rR8P6jJYfaWgZWtgE/c9BC3QKM+o59eawTueinZaG7HojRSLJE8g4580ZwR7en0xWla2Em8EquSNrDHyn6/lVO08RCdHkljEaD7pycn8MVWvPEa+SVW/ERfjYVx+Rxitk1YxlKbZo3dza6dcQhwJw+N2xvuA/z9cUVyUs7osM3lBsFio35+h+n+FFLnEo36lJJwllLDbtJIpIyrcPHIc/MDnB5qTSYFtLCS3u4Yw7nzN/LHOT83Hf/ADiiisjYYTGszBZ4boyIQPMV0P04/DrVm5urCWKKzaSRJQg2xHLJuPJGce1FFXtsZ2TVzPuXum8mFdoVgThVHzD3/GiiihK+onFXP//Z") 58% 50% / cover no-repeat;
+  }
+}
+/* winter has its own painting: snow where the blossoms, petals and moss were */
+[data-season="winter"] .garden {
+  background: #aab4c0;
+}
+[data-season="winter"] .garden__plate {
+  background:
+    url("/images/garden/winter-garden.webp") 58% 50% / cover no-repeat,
+    url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAXACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDM0x7d9Re8u7m7mljjJgtLdTACDwOhyB7d+fWux0CxttWsZ2gW4igExU26zEIx6sRkk9eMHj2rC0/TLU2yM6ybFRwnnnyycHBGVz6HHtxV7wheNbS3ZR1NmqKTCOBE3RVGe5HPrTT11NXFcrsdS1t9lkZl8wkDgyHOT/T8MVNaJMzFY0+Vv73NQRaoJUeZoisYOEY7jn8COtU59fjiiO2/8otkBdmAT9elbXRhZs0LmWHT54mlb7RvADAN0H9aK5szzKYJ2tmfy2ZkG7OD25Pb/Cii6HYY6Ry6XNaW5mkAZSUbAkilOfmBztPNO8MaM+mWdxDqUUatJ84IO5iQT8/HGf8AOKKKjlW5XO0rCzwRSyuouor0zocbxJERjt8owe3Wqc9vCVismlCTMgKW+9yjE9RnHt3ooqr2Itcr3M+vwrBZ4idGDMAAMsvcE8ZGe1FFFAH/2Q==") 58% 50% / cover no-repeat;
+}
+@media (max-aspect-ratio: 3/4) {
+  [data-season="winter"] .garden__plate {
+    background:
+      url("/images/garden/winter-garden-portrait.webp") 50% 50% / cover no-repeat,
+      url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAXACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDM0x7d9Re8u7m7mljjJgtLdTACDwOhyB7d+fWux0CxttWsZ2gW4igExU26zEIx6sRkk9eMHj2rC0/TLU2yM6ybFRwnnnyycHBGVz6HHtxV7wheNbS3ZR1NmqKTCOBE3RVGe5HPrTT11NXFcrsdS1t9lkZl8wkDgyHOT/T8MVNaJMzFY0+Vv73NQRaoJUeZoisYOEY7jn8COtU59fjiiO2/8otkBdmAT9elbXRhZs0LmWHT54mlb7RvADAN0H9aK5szzKYJ2tmfy2ZkG7OD25Pb/Cii6HYY6Ry6XNaW5mkAZSUbAkilOfmBztPNO8MaM+mWdxDqUUatJ84IO5iQT8/HGf8AOKKKjlW5XO0rCzwRSyuouor0zocbxJERjt8owe3Wqc9vCVismlCTMgKW+9yjE9RnHt3ooqr2Itcr3M+vwrBZ4idGDMAAMsvcE8ZGe1FFFAH/2Q==") 58% 50% / cover no-repeat;
   }
 }
 .veil {
@@ -399,14 +436,14 @@ main,
   font-weight: 500;
   color: var(--ink-soft);
 }
-:is(.season-toggle, .dock__btn):is(:hover, :focus-visible) .dock__tip {
+:is(.season-toggle__opt, .dock__btn):is(:hover, :focus-visible) .dock__tip {
   opacity: 1;
   translate: 0 -50%;
 }
 .season-toggle {
   position: relative;
   display: grid;
-  grid-template-rows: 1fr 1fr;
+  grid-template-rows: repeat(3, 1fr);
   padding: 0;
   border: 0;
   border-radius: var(--r-pill);
@@ -419,16 +456,27 @@ main,
   place-items: center;
   width: 42px;
   height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
   transition: opacity 0.5s var(--ease);
+}
+.season-toggle__opt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .season-toggle__opt[data-on="false"] {
   opacity: 0.5;
 }
-.season-toggle__opt:first-child svg {
+[data-season-opt="sakura"] svg {
   color: #ec8fb0;
 }
-.season-toggle__opt:nth-child(2) svg {
+[data-season-opt="autumn"] svg {
   color: #d9482b;
+}
+[data-season-opt="winter"] svg {
+  color: #5d9bd6;
 }
 .season-toggle__knob {
   position: absolute;
@@ -439,10 +487,8 @@ main,
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 4px 14px -4px rgba(120, 50, 90, 0.35);
+  transform: translateY(calc(var(--at, 0) * 100%));
   transition: transform 0.6s var(--ease);
-}
-.season-toggle[aria-checked="true"] .season-toggle__knob {
-  transform: translateY(100%);
 }
 .dock__btn {
   position: relative;
@@ -710,6 +756,9 @@ main,
 [data-season="autumn"] .avatar__petal {
   fill: #e8742f;
 }
+[data-season="winter"] .avatar__petal {
+  fill: #e4eef9;
+}
 .avatar:hover {
   --r: calc(var(--size) / 2 + 40px);
 }
@@ -748,6 +797,9 @@ main,
 }
 [data-season="autumn"] .hero__wave {
   color: #e8742f;
+}
+[data-season="winter"] .hero__wave {
+  color: #6aa3d8;
 }
 
 .hero-title {
@@ -990,6 +1042,9 @@ main,
   /* a tiny cut-out of the painting, not the whole picture */
   background: url("/images/garden/sakura-garden-print.webp") center / cover;
 }
+[data-season="winter"] .memory-btn__print span {
+  background-image: url("/images/garden/winter-garden-print.webp");
+}
 .memory-btn:is(:hover, :focus-visible) {
   transform: translateY(-2px);
   box-shadow: 0 1px 0 #fff inset, 0 0 0 6px rgba(255, 214, 228, 0.55), 0 20px 36px -14px rgba(176, 52, 98, 0.7);
@@ -1004,6 +1059,9 @@ main,
 }
 [data-season="autumn"] .memory-btn {
   background: linear-gradient(115deg, #fffaf2 0%, #ffe9d6 48%, #fbd2b4 100%);
+}
+[data-season="winter"] .memory-btn {
+  background: linear-gradient(115deg, #fbfdff 0%, #e6f0fb 48%, #cddff2 100%);
 }
 @keyframes sheen {
   0%,
@@ -1063,6 +1121,9 @@ main,
 }
 [data-season="autumn"] .pinned__badge {
   color: #e8742f;
+}
+[data-season="winter"] .pinned__badge {
+  color: #5d9bd6;
 }
 .pinned__label {
   display: inline-flex;
@@ -1171,6 +1232,11 @@ main,
 }
 [data-season="autumn"] .garden-hint__petal {
   background: #e8742f;
+}
+[data-season="winter"] .garden-hint__petal {
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(120, 160, 210, 0.8);
 }
 @keyframes drift {
   50% {
@@ -1706,6 +1772,10 @@ main,
 [data-season="autumn"] .bloom__flower {
   fill: #f2a14a;
   stroke: #c9561f;
+}
+[data-season="winter"] .bloom__flower {
+  fill: #f4f8fd;
+  stroke: #8fb0d3;
 }
 .bloom[data-side="right"] .bloom__flower {
   left: 58.75%;
@@ -3825,10 +3895,10 @@ main,
   }
   .season-toggle {
     grid-template-rows: none;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
   }
-  .season-toggle[aria-checked="true"] .season-toggle__knob {
-    transform: translateX(100%);
+  .season-toggle__knob {
+    transform: translateX(calc(var(--at, 0) * 100%));
   }
   .season-toggle__opt,
   .season-toggle__knob,
@@ -3948,7 +4018,7 @@ main,
 
 /* =========================================================
    Cursor: a sakura petal, a blossom over anything you can click,
-   and autumn colours when the season turns
+   autumn colours when the season turns, and frost and a snowflake in winter
    ========================================================= */
 :root {
   --cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fff8fa'/%3E%3Cstop offset='.55' stop-color='%23ffc9d9'/%3E%3Cstop offset='1' stop-color='%23f08aad'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 3C15.4 2 25.7 12.8 23.8 20.3L19.4 19.4 20.3 23.8C12.8 25.7 2 15.4 3 3Z' fill='url%28%23g%29' stroke='%23a8325f' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M4.5 4.5Q12 13.1 18.3 18.3' fill='none' stroke='%23e57a9f' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E") 3 3, auto;
@@ -3957,6 +4027,10 @@ main,
 [data-season="autumn"] {
   --cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffe7b8'/%3E%3Cstop offset='.55' stop-color='%23f5a14a'/%3E%3Cstop offset='1' stop-color='%23d9542a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 3C15.4 2 25.7 12.8 23.8 20.3L19.4 19.4 20.3 23.8C12.8 25.7 2 15.4 3 3Z' fill='url%28%23g%29' stroke='%238a2c12' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M4.5 4.5Q12 13.1 18.3 18.3' fill='none' stroke='%23c96a2c' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E") 3 3, auto;
   --cursor-hand: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 -1.5 32 32'%3E%3Cdefs%3E%3CradialGradient id='g' cx='16' cy='17' r='15' gradientUnits='userSpaceOnUse'%3E%3Cstop offset='0' stop-color='%23ffcf5e'/%3E%3Cstop offset='.6' stop-color='%23ef7a2e'/%3E%3Cstop offset='1' stop-color='%23c23a1f'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M16 23.5L16 31' stroke='%237a2410' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M27.8 15.5L28.1 15.1L28.5 14.6L29.4 14.1L30.1 13.5L29.6 13.1L29.4 12.6L29.5 12.1L29.9 11.5L30.2 10.9L29.5 10.6L28.9 10.3L28.5 9.9L28.4 9.4L28.5 8.8L27.7 8.8L26.7 8.8L26 8.7L25.6 8.5L25.4 8.1L24.5 8.3L23.4 8.9L22.6 9.1L22 9.3L21.7 9.1L20.9 9.6L19.8 10.7L19 11.4L19.4 10.4L20.1 9L20.3 8.1L20 7.9L20 7.3L20 6.5L20.2 5.2L20.1 4.2L19.7 4.2L19.3 3.9L19 3.3L18.8 2.3L18.5 1.5L17.9 1.8L17.4 1.8L17 1.6L16.5 1.1L16 0.5L15.5 1.1L15 1.6L14.6 1.8L14.1 1.8L13.5 1.5L13.2 2.3L13 3.3L12.7 3.9L12.3 4.2L11.9 4.2L11.8 5.2L12 6.5L12 7.3L12 7.9L11.7 8.1L11.9 9L12.6 10.4L13 11.4L12.2 10.7L11.1 9.6L10.3 9.1L10 9.3L9.4 9.1L8.6 8.9L7.5 8.3L6.6 8.1L6.4 8.5L6 8.7L5.3 8.8L4.3 8.8L3.5 8.8L3.6 9.4L3.5 9.9L3.1 10.3L2.5 10.6L1.8 10.9L2.1 11.5L2.5 12.1L2.6 12.6L2.4 13.1L1.9 13.5L2.6 14.1L3.5 14.6L3.9 15.1L4.2 15.5L4 15.9L4.9 16.3L6.2 16.5L6.9 16.8L7.5 17L7.6 17.3L8.6 17.4L10.1 17.2L11.2 17.1L10.2 17.6L8.9 18.4L8.2 19L8.3 19.3L7.9 19.8L7.4 20.5L6.6 21.4L6.1 22.2L6.4 22.5L6.5 22.9L6.4 23.6L6 24.5L5.8 25.4L6.4 25.5L6.8 25.7L11.5 20.8L11.6 21.2L11.6 21.6L12 21.5L12.3 21.4L12.6 21.4L12.7 21.6L12.9 21.9L13.3 21.6L13.6 21.3L13.9 21.2L14.2 21.1L14.3 21.3L14.7 20.9L15 20.3L15.2 20L15.4 19.8L15.6 19.8L15.7 19.3L15.9 18.6L16 18L16.1 18.6L16.3 19.3L16.4 19.8L16.6 19.8L16.8 20L17 20.3L17.3 20.9L17.7 21.3L17.8 21.1L18.1 21.2L18.4 21.3L18.7 21.6L19.1 21.9L19.3 21.6L19.4 21.4L19.7 21.4L20 21.5L20.4 21.6L20.4 21.2L20.5 20.8L25.2 25.7L25.6 25.5L26.2 25.4L26 24.5L25.6 23.6L25.5 22.9L25.6 22.5L25.9 22.2L25.4 21.4L24.6 20.5L24.1 19.8L23.7 19.3L23.8 19L23.1 18.4L21.8 17.6L20.8 17.1L21.9 17.2L23.4 17.4L24.4 17.3L24.5 17L25.1 16.8L25.8 16.5L27.1 16.3L28 15.9L27.8 15.5Z' fill='none' stroke='%237a2410' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpath d='M27.8 15.5L28.1 15.1L28.5 14.6L29.4 14.1L30.1 13.5L29.6 13.1L29.4 12.6L29.5 12.1L29.9 11.5L30.2 10.9L29.5 10.6L28.9 10.3L28.5 9.9L28.4 9.4L28.5 8.8L27.7 8.8L26.7 8.8L26 8.7L25.6 8.5L25.4 8.1L24.5 8.3L23.4 8.9L22.6 9.1L22 9.3L21.7 9.1L20.9 9.6L19.8 10.7L19 11.4L19.4 10.4L20.1 9L20.3 8.1L20 7.9L20 7.3L20 6.5L20.2 5.2L20.1 4.2L19.7 4.2L19.3 3.9L19 3.3L18.8 2.3L18.5 1.5L17.9 1.8L17.4 1.8L17 1.6L16.5 1.1L16 0.5L15.5 1.1L15 1.6L14.6 1.8L14.1 1.8L13.5 1.5L13.2 2.3L13 3.3L12.7 3.9L12.3 4.2L11.9 4.2L11.8 5.2L12 6.5L12 7.3L12 7.9L11.7 8.1L11.9 9L12.6 10.4L13 11.4L12.2 10.7L11.1 9.6L10.3 9.1L10 9.3L9.4 9.1L8.6 8.9L7.5 8.3L6.6 8.1L6.4 8.5L6 8.7L5.3 8.8L4.3 8.8L3.5 8.8L3.6 9.4L3.5 9.9L3.1 10.3L2.5 10.6L1.8 10.9L2.1 11.5L2.5 12.1L2.6 12.6L2.4 13.1L1.9 13.5L2.6 14.1L3.5 14.6L3.9 15.1L4.2 15.5L4 15.9L4.9 16.3L6.2 16.5L6.9 16.8L7.5 17L7.6 17.3L8.6 17.4L10.1 17.2L11.2 17.1L10.2 17.6L8.9 18.4L8.2 19L8.3 19.3L7.9 19.8L7.4 20.5L6.6 21.4L6.1 22.2L6.4 22.5L6.5 22.9L6.4 23.6L6 24.5L5.8 25.4L6.4 25.5L6.8 25.7L11.5 20.8L11.6 21.2L11.6 21.6L12 21.5L12.3 21.4L12.6 21.4L12.7 21.6L12.9 21.9L13.3 21.6L13.6 21.3L13.9 21.2L14.2 21.1L14.3 21.3L14.7 20.9L15 20.3L15.2 20L15.4 19.8L15.6 19.8L15.7 19.3L15.9 18.6L16 18L16.1 18.6L16.3 19.3L16.4 19.8L16.6 19.8L16.8 20L17 20.3L17.3 20.9L17.7 21.3L17.8 21.1L18.1 21.2L18.4 21.3L18.7 21.6L19.1 21.9L19.3 21.6L19.4 21.4L19.7 21.4L20 21.5L20.4 21.6L20.4 21.2L20.5 20.8L25.2 25.7L25.6 25.5L26.2 25.4L26 24.5L25.6 23.6L25.5 22.9L25.6 22.5L25.9 22.2L25.4 21.4L24.6 20.5L24.1 19.8L23.7 19.3L23.8 19L23.1 18.4L21.8 17.6L20.8 17.1L21.9 17.2L23.4 17.4L24.4 17.3L24.5 17L25.1 16.8L25.8 16.5L27.1 16.3L28 15.9L27.8 15.5Z' fill='url%28%23g%29'/%3E%3Cg stroke='%23a8401d' stroke-width='.7' stroke-linecap='round' opacity='.7'%3E%3Cpath d='M16 18L16 6'/%3E%3Cpath d='M16 18L4.6 14.3'/%3E%3Cpath d='M16 18L8.9 27.7'/%3E%3Cpath d='M16 18L23.1 27.7'/%3E%3Cpath d='M16 18L27.4 14.3'/%3E%3C/g%3E%3C/svg%3E") 16 16, pointer;
+}
+[data-season="winter"] {
+  --cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='.55' stop-color='%23d9e9fa'/%3E%3Cstop offset='1' stop-color='%238db8e3'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M3 3C15.4 2 25.7 12.8 23.8 20.3L19.4 19.4 20.3 23.8C12.8 25.7 2 15.4 3 3Z' fill='url%28%23g%29' stroke='%232b5585' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M4.5 4.5Q12 13.1 18.3 18.3' fill='none' stroke='%237aa6d4' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E") 3 3, auto;
+  --cursor-hand: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%232b5585' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate%280 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3Cg transform='rotate%2860 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3Cg transform='rotate%28120 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3Cg transform='rotate%28180 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3Cg transform='rotate%28240 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3Cg transform='rotate%28300 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3C/g%3E%3Cg fill='none' stroke='%23f4f9ff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='rotate%280 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3Cg transform='rotate%2860 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3Cg transform='rotate%28120 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3Cg transform='rotate%28180 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3Cg transform='rotate%28240 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3Cg transform='rotate%28300 16 16%29'%3E%3Cpath d='M16 16V3.5M12.8 6.2 16 9l3.2-2.8M13.6 10.6 16 12.6l2.4-2'/%3E%3C/g%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%23ffffff' stroke='%235d9bd6' stroke-width='.9'/%3E%3C/svg%3E") 16 16, pointer;
 }
 body {
   cursor: var(--cursor);

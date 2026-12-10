@@ -151,6 +151,19 @@ export function mapleGeometry() {
   return g;
 }
 
+/** A disc for a snowflake; the soft dot texture on it does the shape. */
+export function snowGeometry() {
+  const g = new THREE.CircleGeometry(0.5, 12);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    p.setZ(i, (x * x + y * y) * 0.3);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Point on the vertical plane z = planeZ under the given NDC position. */
 export function ndcToPlane(camera: THREE.Camera, x: number, y: number, planeZ: number, out: THREE.Vector3) {
   out.set(x, y, 0.5).unproject(camera);

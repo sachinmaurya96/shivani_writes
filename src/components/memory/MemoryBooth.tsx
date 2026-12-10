@@ -6,7 +6,7 @@ import { elementNdc, scatterPetals } from "../garden/bus";
 import { CameraIcon, CloseIcon, DownloadIcon, PinIcon, RestartIcon, TimerIcon, UploadIcon } from "../Icons";
 import { useSeason } from "../SeasonProvider";
 import { develop, downloadMemory, shutterSound, type Memory } from "./film";
-import { FRAMES, type FrameStyle } from "./frames";
+import { FRAMES, SEASON_FRAME, type FrameStyle } from "./frames";
 import { MemoryWall } from "./MemoryWall";
 import { PrintFace } from "./PrintFace";
 import { ShareDialog } from "./ShareDialog";
@@ -161,7 +161,7 @@ function Print({ memory, draggable, flyFrom, onWords, onRaise, onPlace, onRemove
 export function MemoryBooth({ wall }: { wall: WallPage | null }) {
   const { season } = useSeason();
   const [lens, setLens] = useState<Lens>("closed");
-  const [frame, setFrame] = useState<FrameStyle>("sakura");
+  const [frame, setFrame] = useState<FrameStyle>(SEASON_FRAME[season]);
   const [timer, setTimer] = useState(true);
   const [count, setCount] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -197,7 +197,7 @@ export function MemoryBooth({ wall }: { wall: WallPage | null }) {
 
   // the frame follows the season until someone picks one
   useEffect(() => {
-    if (!picked.current) setFrame(season === "autumn" ? "maple" : "sakura");
+    if (!picked.current) setFrame(SEASON_FRAME[season]);
   }, [season]);
 
   useEffect(() => {

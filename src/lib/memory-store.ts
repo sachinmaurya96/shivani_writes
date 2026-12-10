@@ -112,11 +112,19 @@ export async function submitMemory(memory: MemorySubmission): Promise<"pending" 
   if ((count ?? 0) >= MAX_QUEUE) return "queue-full";
 
   const publicId = newPublicId(FOLDERS.memories);
-  const { data, error } = await db()
-    .from("memories")
-    .insert({ public_id: publicId, frame: memory.frame, seed: memory.seed, words: memory.words, name: memory.name, taken_at: memory.takenAt })
-    .select("id")
-    .single();
+  const reserve = (frame: MemoryFrame) =>
+    db()
+      .from("memories")
+      .insert({ public_id: publicId, frame, seed: memory.seed, words: memory.words, name: memory.name, taken_at: memory.takenAt })
+      .select("id")
+      .single();
+  let { data, error } = await reserve(memory.frame);
+  // until the snow frame's migration has run, the database only knows the first three garlands:
+  // keep the visitor's print rather than lose it, in the garland it has always known
+  if (error?.code === "23514" && memory.frame === "snow" && error.message.includes("memories_frame_check")) {
+    console.warn("The snow frame needs supabase/migrations/20261210130000_snow_frame.sql; this print was saved with the sakura garland.");
+    ({ data, error } = await reserve("sakura"));
+  }
   if (error) throw new StoreError("Reserving a memory", error);
   const { id } = data as { id: string };
 

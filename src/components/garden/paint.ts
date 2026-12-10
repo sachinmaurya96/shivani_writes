@@ -111,6 +111,39 @@ export function paintLeaf(color: string, size = 64) {
   return c;
 }
 
+/** A snowflake for the winter overlay: a soft glow, with six feathered arms on the crisp ones. */
+export function paintSnowflake(size = 48, crisp = true) {
+  const [c, ctx] = makeCanvas(size, size);
+  const h = size / 2;
+  const glow = ctx.createRadialGradient(h, h, 0, h, h, h);
+  glow.addColorStop(0, "rgba(255,255,255,0.95)");
+  glow.addColorStop(crisp ? 0.18 : 0.45, "rgba(240,247,255,0.7)");
+  glow.addColorStop(1, "rgba(220,235,255,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, size, size);
+  if (!crisp) return c;
+  ctx.translate(h, h);
+  ctx.strokeStyle = "rgba(255,255,255,0.95)";
+  ctx.shadowColor = "rgba(120,160,210,0.6)";
+  ctx.shadowBlur = size / 16;
+  ctx.lineWidth = size / 22;
+  ctx.lineCap = "round";
+  for (let k = 0; k < 6; k++) {
+    ctx.rotate(Math.PI / 3);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -h * 0.86);
+    for (const at of [0.42, 0.66]) {
+      ctx.moveTo(0, -h * at);
+      ctx.lineTo(-h * 0.2, -h * (at + 0.16));
+      ctx.moveTo(0, -h * at);
+      ctx.lineTo(h * 0.2, -h * (at + 0.16));
+    }
+    ctx.stroke();
+  }
+  return c;
+}
+
 /** An out-of-focus petal for the bokeh right in front of the lens. */
 export function paintBokehPetal() {
   // draw small and scale up in steps: the browser's smoothing does the blur

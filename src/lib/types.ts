@@ -78,7 +78,7 @@ export interface Project {
 }
 
 /** The flower frame around a memory print. */
-export type MemoryFrame = "sakura" | "wisteria" | "maple";
+export type MemoryFrame = "sakura" | "wisteria" | "maple" | "snow";
 
 /** A print someone pinned to the wall on the memory page, once it's approved. */
 export interface WallMemory {

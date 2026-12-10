@@ -2,8 +2,9 @@
 
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { addRipple, bus, MAX_RIPPLES } from "./bus";
+import type { Paintings } from "./Garden";
 import { PLATE, PLATE_GLSL, plateUniforms, screenToImage, type PlateMaps } from "./plate";
 import { useDispose } from "./utils";
 
@@ -17,6 +18,8 @@ const vertexShader = /* glsl */ `
 
 const fragmentShader = /* glsl */ `
   uniform sampler2D uImage;
+  uniform sampler2D uWinterImage;
+  uniform float uWinterMix;
   uniform sampler2D uMaps;
   uniform vec2 uTexel;
   uniform float uTime;
@@ -67,6 +70,13 @@ const fragmentShader = /* glsl */ `
   vec3 hsv2rgb(vec3 c) {
     vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
     return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+  }
+
+  // the painting for the season: spring (autumn recolours it below) or winter, blended while it changes
+  vec3 paint(vec2 q) {
+    if (uWinterMix < 0.001) return texture2D(uImage, q).rgb;
+    if (uWinterMix > 0.999) return texture2D(uWinterImage, q).rgb;
+    return mix(texture2D(uImage, q).rgb, texture2D(uWinterImage, q).rgb, uWinterMix);
   }
 
   void main() {
@@ -125,7 +135,7 @@ const fragmentShader = /* glsl */ `
       // sun glints, gathered in drifting patches rather than everywhere
       float sparkle = noise(wp * vec2(16.0, 26.0) + vec2(t * 0.7, -t * 0.45) * uMotion);
       float glitter = smoothstep(0.5, 0.8, noise(wp * vec2(0.9, 1.4) + vec2(t * 0.05, 0.0)));
-      glint = pow(sparkle, 26.0) * 2.2 * glitter * water;
+      glint = pow(sparkle, 26.0) * 2.2 * glitter * water * (1.0 - 0.5 * uWinterMix); // an overcast winter sky glints less
     }
 
     // the waterfall pours: streaks slide down through the white water
@@ -133,17 +143,17 @@ const fragmentShader = /* glsl */ `
     float fallBox = smoothstep(0.0, 0.12, fr.x) * fade(0.88, 1.0, fr.x) * smoothstep(0.0, 0.04, fr.y) * fade(0.94, 1.0, fr.y);
     float fall = 0.0;
     if (fallBox > 0.0) {
-      float lum = dot(texture2D(uImage, p).rgb, vec3(0.299, 0.587, 0.114));
+      float lum = dot(paint(p), vec3(0.299, 0.587, 0.114));
       fall = fallBox * smoothstep(0.55, 0.78, lum);
       float streak = noise(vec2(p.x * 900.0, p.y * 55.0 - t * 2.6 * uMotion));
       p.y += (streak - 0.5) * 0.004 * fall;
     }
 
     // a gentle unsharp mask keeps the painting crisp when it is enlarged
-    vec3 col = texture2D(uImage, p).rgb;
+    vec3 col = paint(p);
     vec3 blurred = (
-      texture2D(uImage, p + vec2(uTexel.x, 0.0)).rgb + texture2D(uImage, p - vec2(uTexel.x, 0.0)).rgb +
-      texture2D(uImage, p + vec2(0.0, uTexel.y)).rgb + texture2D(uImage, p - vec2(0.0, uTexel.y)).rgb
+      paint(p + vec2(uTexel.x, 0.0)) + paint(p - vec2(uTexel.x, 0.0)) +
+      paint(p + vec2(0.0, uTexel.y)) + paint(p - vec2(0.0, uTexel.y))
     ) * 0.25;
     col = clamp(col + (col - blurred) * 0.45, 0.0, 1.0);
 
@@ -160,7 +170,8 @@ const fragmentShader = /* glsl */ `
     float valley = exp(-pow((p.y - 0.56) / 0.05, 2.0)) * smoothstep(0.36, 0.5, p.x) * fade(0.2, 0.45, depth);
     float veil = exp(-pow((p.y - 0.735) / 0.025, 2.0)) * water;
     float mistN = fbm(vec2(p.x * 6.0 - t * 0.018 * uMotion, p.y * 20.0 + sin(t * 0.05) * 0.4));
-    col = mix(col, vec3(1.0, 0.94, 0.96), (valley * 0.55 + veil * 0.35) * smoothstep(0.38, 0.85, mistN));
+    vec3 mistCol = mix(vec3(1.0, 0.94, 0.96), vec3(0.93, 0.95, 0.99), uWinterMix);
+    col = mix(col, mistCol, (valley * 0.55 + veil * 0.35) * smoothstep(0.38, 0.85, mistN));
 
     // light on the water: glints, and ripples catching the sky on their crests
     col += vec3(1.0, 0.95, 0.9) * glint;
@@ -171,7 +182,9 @@ const fragmentShader = /* glsl */ `
     vec2 toSun = p - uSun;
     float ang = atan(toSun.x, toSun.y);
     float rays = 0.55 + 0.45 * noise(vec2(ang * 22.0, t * 0.12));
-    col = screenBlend(col, vec3(1.0, 0.92, 0.82) * maps.a * rays * 0.16);
+    // (in winter the light is cooler and softer, through cloud)
+    vec3 sunCol = mix(vec3(1.0, 0.92, 0.82), vec3(0.9, 0.94, 1.0), uWinterMix);
+    col = screenBlend(col, sunCol * maps.a * rays * mix(0.16, 0.07, uWinterMix));
 
     // lanterns breathing warm light
     for (int i = 0; i < ${PLATE.lanterns.length}; i++) {
@@ -205,7 +218,7 @@ const fragmentShader = /* glsl */ `
 `;
 
 interface BackdropProps {
-  image: THREE.Texture;
+  art: Paintings;
   maps: PlateMaps;
 }
 
@@ -214,7 +227,7 @@ interface BackdropProps {
  * blossoms, drifting clouds and mist, a rippling pond, a pouring waterfall,
  * flickering lanterns and shafts of light. Drawn straight in screen space.
  */
-export function Backdrop({ image, maps }: BackdropProps) {
+export function Backdrop({ art, maps }: BackdropProps) {
   const { material, geometry } = useMemo(() => {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -226,7 +239,9 @@ export function Backdrop({ image, maps }: BackdropProps) {
       depthWrite: false,
       uniforms: {
         ...plateUniforms,
-        uImage: { value: image },
+        uImage: { value: null as THREE.Texture | null },
+        uWinterImage: { value: null as THREE.Texture | null },
+        uWinterMix: { value: 0 },
         uMaps: { value: maps.texture },
         uTexel: { value: new THREE.Vector2(1 / PLATE.width, 1 / PLATE.height) },
         uTime: { value: 0 },
@@ -245,10 +260,11 @@ export function Backdrop({ image, maps }: BackdropProps) {
       fragmentShader,
     });
     return { material, geometry };
-  }, [image, maps]);
+  }, [maps]);
   useDispose(material, geometry);
 
   const hit = useMemo(() => new THREE.Vector2(), []);
+  const winterMix = useRef(-1);
 
   useFrame((state, dt) => {
     const t = state.clock.elapsedTime;
@@ -257,6 +273,12 @@ export function Backdrop({ image, maps }: BackdropProps) {
     u.uWind.value += (bus.wind - u.uWind.value) * 0.05;
     u.uGust.value = Math.min(bus.gust, 3);
     u.uSeason.value = bus.seasonNow;
+    // whichever painting has arrived stands in for the other until it loads
+    u.uImage.value = art.spring ?? art.winter ?? null;
+    u.uWinterImage.value = art.winter ?? art.spring ?? null;
+    const goal = !art.winter ? 0 : !art.spring ? 1 : bus.winterNow;
+    winterMix.current = winterMix.current < 0 ? goal : winterMix.current + (goal - winterMix.current) * Math.min(1, Math.min(dt, 0.05) * 4);
+    u.uWinterMix.value = winterMix.current;
     u.uMotion.value = bus.reduced ? 0.25 : 1;
     u.uFade.value = Math.min(1, u.uFade.value + Math.min(dt, 0.05) / 1.2);
 

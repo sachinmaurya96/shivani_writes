@@ -9,7 +9,7 @@ import type { WallPage } from "@/lib/types";
 // the wall also refreshes the moment a print is approved or removed in the dashboard
 export const revalidate = 60;
 
-const description = "A little photo booth in the garden: take a photo, frame it in sakura, wisteria or maple, write a few good words, then keep it or pin it to the memory wall.";
+const description = "A little photo booth in the garden: take a photo, frame it in sakura, wisteria, maple or snow, write a few good words, then keep it or pin it to the memory wall.";
 
 const title = "Create a beautiful memory";
 const image = { url: "/projects/memory-booth.webp", width: 1600, height: 1000, alt: "A pink instant camera beside a board with a flower-framed print" };

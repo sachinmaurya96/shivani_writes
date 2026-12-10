@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { bus } from "./garden/bus";
-import { paintLeaf, paintPetal, PETAL_BACK, PETAL_SHADES } from "./garden/paint";
+import { paintLeaf, paintPetal, paintSnowflake, PETAL_BACK, PETAL_SHADES } from "./garden/paint";
 
 interface Petal {
   x: number;
@@ -18,7 +18,7 @@ interface Petal {
   ttl: number;
   phase: number;
   look: number;
-  leaf: boolean;
+  kind: "petal" | "leaf" | "snow";
 }
 
 // typing in a box, or working in the dashboard, shouldn't set off petals
@@ -26,7 +26,7 @@ const QUIET = "input, textarea, select, [data-calm]";
 const LEAF_COLORS = ["#d9482b", "#e8742f", "#edb443", "#b8321e"];
 
 /**
- * Petals that float above the page, so a click anywhere sends a little burst
+ * Petals (leaves in autumn, snowflakes in winter) that float above the page, so a click anywhere sends a little burst
  * over the content too. Also lets the odd petal drift down across the page.
  * The loop sleeps whenever nothing is moving.
  */
@@ -48,6 +48,7 @@ export function PetalOverlay({ ambient }: { ambient: boolean }) {
     const fronts = PETAL_SHADES.map((s) => paintPetal(48, s));
     const back = paintPetal(48, PETAL_BACK);
     const leaves = LEAF_COLORS.map((c) => paintLeaf(c, 56));
+    const flakes = [paintSnowflake(48), paintSnowflake(48, false), paintSnowflake(40), paintSnowflake(32, false)];
 
     let width = 0;
     let height = 0;
@@ -67,14 +68,15 @@ export function PetalOverlay({ ambient }: { ambient: boolean }) {
     let nextDrift = performance.now() + 2500;
 
     const add = (x: number, y: number, vx: number, vy: number, ttl: number) => {
-      const leaf = Math.random() < bus.seasonNow * 0.85;
+      const roll = Math.random();
+      const kind = roll < bus.winterNow * 0.95 ? "snow" : Math.random() < bus.seasonNow * 0.85 ? "leaf" : "petal";
       petals.push({
-        x, y, vx, vy, ttl, leaf,
+        x, y, vx, vy, ttl, kind,
         rot: Math.random() * Math.PI * 2,
         spin: (Math.random() - 0.5) * 5,
         flip: Math.random() * Math.PI * 2,
         flipRate: 2 + Math.random() * 4,
-        size: (leaf ? 16 : 11) + Math.random() * 10,
+        size: (kind === "leaf" ? 16 : kind === "snow" ? 7 : 11) + Math.random() * 10,
         life: 0,
         phase: Math.random() * 6.28,
         look: Math.floor(Math.random() * 4),
@@ -121,7 +123,8 @@ export function PetalOverlay({ ambient }: { ambient: boolean }) {
         p.life += dt;
         // air drag pulls them toward the breeze, gravity is gentle, then they flutter down
         p.vx += (bus.wind * 40 - p.vx) * Math.min(1, dt * 1.6);
-        p.vy = Math.min(p.vy + 260 * dt, 55 + p.size * 2);
+        // snow is lighter still and drifts down slowly
+        p.vy = Math.min(p.vy + 260 * dt, p.kind === "snow" ? 30 + p.size * 1.5 : 55 + p.size * 2);
         p.x += (p.vx + Math.sin(t * 2.2 + p.phase) * 28) * dt;
         p.y += p.vy * dt;
         p.rot += p.spin * dt;
@@ -133,8 +136,10 @@ export function PetalOverlay({ ambient }: { ambient: boolean }) {
           continue;
         }
         const turn = Math.cos(p.flip);
-        const sprite = p.leaf ? leaves[p.look % leaves.length] : turn < 0 ? back : fronts[p.look % fronts.length];
-        const sx = Math.max(Math.abs(turn), 0.12) * dpr;
+        const snow = p.kind === "snow";
+        const sprite = snow ? flakes[p.look % flakes.length] : p.kind === "leaf" ? leaves[p.look % leaves.length] : turn < 0 ? back : fronts[p.look % fronts.length];
+        // flakes don't flip over like petals, they just turn
+        const sx = snow ? dpr : Math.max(Math.abs(turn), 0.12) * dpr;
         const c = Math.cos(p.rot);
         const s = Math.sin(p.rot);
         ctx.globalAlpha = fadeIn * fadeOut;
