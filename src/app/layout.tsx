@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "@fontsource-variable/bodoni-moda/wght.css";
 import "@fontsource-variable/bodoni-moda/wght-italic.css";
 import "@fontsource-variable/figtree/wght.css";
@@ -73,6 +74,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SideDock />
           <LiveUpdates />
         </SeasonProvider>
+        <Script id="google-tag-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+          `}
+        </Script>
+        <Script
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-NSBKKJMD"
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );
