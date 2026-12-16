@@ -17,9 +17,11 @@ import {
   takenSlugs,
 } from "@/lib/content";
 import { tidyUp } from "@/lib/maintenance";
-import { MediaProblem, removeUnusedUploads, resolveAttachments, resolveMedia, uploadsOf } from "@/lib/media-store";
+import { galleryUploads, MediaProblem, removeUnusedUploads, resolveAttachments, resolveGallery, resolveMedia, uploadsOf } from "@/lib/media-store";
 import { deleteMemory, isMemoryId, MEMORIES_TAG, reviewMemory } from "@/lib/memory-store";
 import { checkDraft, readDraft, type DraftErrors } from "@/lib/project-draft";
+import { checkPromptDraft, readPromptDraft, type PromptErrors } from "@/lib/prompt-draft";
+import { deletePromptRecord, loadPrompt, PROMPTS_TAG, promptsReady, savePromptRecord, setPromptPublished, SETUP_NEEDED, takenPromptSlugs } from "@/lib/prompt-store";
 import { LIMITS, withinLimits } from "@/lib/rate-limit";
 import { isSameOrigin, visitorKey } from "@/lib/request";
 import { checkTrack } from "@/lib/track-draft";
@@ -30,6 +32,7 @@ import { uploadLimits } from "@/lib/uploads";
 
 export type LoginState = { error: string } | undefined;
 export type SaveState = { ok: true; slug: string } | { ok: false; errors: DraftErrors; message: string };
+export type PromptSaveState = { ok: true; slug: string } | { ok: false; errors: PromptErrors; message: string };
 
 const SIGNED_OUT = "You were signed out. Sign in again in a new tab, then save here.";
 const NEEDS_A_LOOK = "A few things need a look before this can be saved.";
@@ -39,6 +42,14 @@ const isSlug = (slug: unknown): slug is string => typeof slug === "string" && /^
 /** Every page shows projects (the home page, the list, each project, the sitemap), so they all refresh. */
 function refreshProjects() {
   updateTag(PROJECTS_TAG);
+  revalidatePath("/", "layout");
+  revalidatePath("/sitemap.xml");
+  revalidatePath("/feed.xml");
+}
+
+/** Prompt posts show on their own pages, the prompts list, the sitemap, the feed and llms.txt. */
+function refreshPrompts() {
+  updateTag(PROMPTS_TAG);
   revalidatePath("/", "layout");
   revalidatePath("/sitemap.xml");
   revalidatePath("/feed.xml");
@@ -159,6 +170,65 @@ export async function setDraft(slug: string, draft: boolean) {
   if (!isSlug(slug)) return;
   await setPublished(slug, !draft);
   refreshProjects();
+}
+
+/* AI prompt posts */
+
+/** Creates a prompt post, or updates the one at `originalSlug`. */
+export async function savePrompt(input: unknown, originalSlug: string | null): Promise<PromptSaveState> {
+  if (!(await isAdminRequest())) return { ok: false, errors: {}, message: SIGNED_OUT };
+  if (originalSlug !== null && !isSlug(originalSlug)) return { ok: false, errors: {}, message: "This prompt couldn't be found." };
+
+  try {
+    if (!(await promptsReady())) return { ok: false, errors: {}, message: SETUP_NEEDED };
+    const existing = originalSlug ? await loadPrompt(originalSlug) : null;
+    if (originalSlug && !existing) return { ok: false, errors: {}, message: "This prompt no longer exists. It may have been deleted in another tab." };
+    const checked = checkPromptDraft(readPromptDraft(input), await takenPromptSlugs(originalSlug));
+    if (checked.errors) return { ok: false, errors: checked.errors, message: NEEDS_A_LOOK };
+
+    let { post } = checked;
+    try {
+      post = { ...post, gallery: await resolveGallery(post.gallery, await uploadLimits()) };
+    } catch (problem) {
+      if (!(problem instanceof MediaProblem)) throw problem;
+      return { ok: false, errors: { gallery: "One of the pictures or videos didn't come through properly. Remove it and upload it again." }, message: NEEDS_A_LOOK };
+    }
+
+    const saved = await savePromptRecord(post, originalSlug);
+    if ("failure" in saved) {
+      if (saved.failure === "slug-taken") return { ok: false, errors: { slug: "Another prompt already uses this link." }, message: NEEDS_A_LOOK };
+      if (saved.failure === "media-unavailable") return { ok: false, errors: { gallery: "A file didn't come through properly. Upload it again." }, message: NEEDS_A_LOOK };
+      if (saved.failure === "not-set-up") return { ok: false, errors: {}, message: SETUP_NEEDED };
+      return { ok: false, errors: {}, message: "This prompt no longer exists. It may have been deleted in another tab." };
+    }
+
+    const kept = galleryUploads(post.gallery);
+    tidyAfter(existing ? galleryUploads(existing.gallery).filter((id) => !kept.includes(id)) : []);
+    refreshPrompts();
+    return { ok: true, slug: saved.slug };
+  } catch (problem) {
+    console.error("Saving a prompt failed.", problem instanceof Error ? problem.message : problem);
+    return { ok: false, errors: {}, message: "Saving didn't work. Wait a moment and try again." };
+  }
+}
+
+export async function deletePrompt(slug: string) {
+  await requireAdminRequest();
+  if (!isSlug(slug)) return;
+  const removed = await deletePromptRecord(slug);
+  if (removed) {
+    tidyAfter(galleryUploads(removed.gallery));
+    refreshPrompts();
+  }
+  redirect("/dashboard/prompts?deleted=1");
+}
+
+/** Moves a prompt post between the live site and drafts. */
+export async function setPromptDraft(slug: string, draft: boolean) {
+  await requireAdminRequest();
+  if (!isSlug(slug)) return;
+  await setPromptPublished(slug, !draft);
+  refreshPrompts();
 }
 
 /* The memory wall */

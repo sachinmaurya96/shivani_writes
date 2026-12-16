@@ -77,6 +77,50 @@ export interface Project {
   attachments?: ProjectAttachment[];
 }
 
+/**
+ * One picture or video a prompt made, in the prompt post's gallery. Always an
+ * upload. `focus` is the point (percent from the left and top) that stays in
+ * view when the gallery crops it into a tile.
+ */
+export type GalleryItem =
+  | { type: "image"; src: string; publicId: string; alt: string; width: number; height: number; focus: { x: number; y: number } }
+  | {
+      type: "video";
+      src: string;
+      publicId: string;
+      /** A still from the video, shown in the tile and before it plays */
+      poster: string;
+      posterPublicId: string;
+      alt: string;
+      width: number;
+      height: number;
+      focus: { x: number; y: number };
+    };
+
+/** An AI prompt shared with what it made: /prompts/<slug>. */
+export interface PromptPost {
+  slug: string;
+  title: string;
+  /** Under the title, and in search results and link previews */
+  subtitle: string;
+  /** A few plain paragraphs before the gallery (blank lines between them) */
+  intro: string;
+  /** What the prompt made, in order; the first is the cover */
+  gallery: GalleryItem[];
+  /** The full prompt, shown with a copy button */
+  prompt: string;
+  /** The rest of the write-up, from the dashboard's editor */
+  body?: StoryDoc;
+  /** The tools and ideas, e.g. "midjourney", "sora" */
+  tags: string[];
+  /** ISO date, e.g. "2026-12-15" */
+  date: string;
+  /** Saved in the dashboard but not on the site yet */
+  draft?: boolean;
+  /** When it was last edited (from the database) */
+  updatedAt?: string;
+}
+
 /** The flower frame around a memory print. */
 export type MemoryFrame = "sakura" | "wisteria" | "maple" | "snow";
 

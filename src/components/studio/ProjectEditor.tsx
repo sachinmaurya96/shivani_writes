@@ -8,6 +8,7 @@ import { checkDraft, LIMITS, SEO, slugify, type DraftErrors, type DraftField, ty
 import type { UploadLimits } from "@/lib/types";
 import { ArrowIcon, ExternalIcon, PinIcon } from "../Icons";
 import { AttachmentsField } from "./AttachmentsField";
+import { clip, Count, Field, today } from "./fields";
 import { MediaField } from "./MediaField";
 import { StoryEditor } from "./StoryEditor";
 import { TagInput } from "./TagInput";
@@ -29,38 +30,6 @@ interface Props {
 /** Where to take you when something needs fixing, top to bottom. */
 const ORDER: DraftField[] = ["title", "slug", "summary", "media", "alt", "poster", "story", "demoUrl", "githubUrl", "attachments", "guide", "tags", "date", "prompt"];
 const FOCUS: Partial<Record<DraftField, string>> = { media: "media", alt: "media", poster: "media" };
-
-const today = () => {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-};
-const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
-
-function Field(props: { id: string; label: string; hint?: string; error?: string; count?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="field">
-      <span className="field__top">
-        <label htmlFor={props.id} id={`${props.id}-label`} className="field__label">
-          {props.label}
-        </label>
-        {props.count}
-      </span>
-      {props.children}
-      {props.hint && <span className="field__hint">{props.hint}</span>}
-      {props.error && <span className="field__error">{props.error}</span>}
-    </div>
-  );
-}
-
-/** Characters used, against what reads best in search results and previews. */
-function Count({ length, best, min = 0 }: { length: number; best: number; min?: number }) {
-  const state = length > best ? "long" : length && length < min ? "short" : "good";
-  return (
-    <span className="field__count" data-state={state} title={min ? `${min}–${best} reads best` : `Up to ${best} reads best`}>
-      {length}/{best}
-    </span>
-  );
-}
 
 export function ProjectEditor({ initial, originalSlug, taken, tags, limits, siteName, siteHost }: Props) {
   const router = useRouter();

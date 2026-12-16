@@ -54,6 +54,7 @@ describe("dashboard actions when signed out", () => {
   it("refuse to save", async () => {
     const result = await actions.saveProject({ title: "x" }, null);
     expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/signed out/) });
+    expect(await actions.savePrompt({ title: "x" }, null)).toMatchObject({ ok: false, message: expect.stringMatching(/signed out/) });
   });
 
   it("refuse to delete, pin, publish or moderate", async () => {
@@ -64,6 +65,8 @@ describe("dashboard actions when signed out", () => {
     await redirectsToLogin(() => actions.rejectMemory(ID));
     await redirectsToLogin(() => actions.removeMemory(ID));
     await redirectsToLogin(() => actions.removeTrack(ID));
+    await redirectsToLogin(() => actions.deletePrompt("neon-koi"));
+    await redirectsToLogin(() => actions.setPromptDraft("neon-koi", false));
   });
 
   it("refuse to add or edit relaxation tracks", async () => {
@@ -85,6 +88,8 @@ describe("dashboard actions sent from another site", () => {
     request.headers = sameSite({ origin: "https://evil.example", "sec-fetch-site": "cross-site" });
     expect(await actions.saveProject({ title: "x" }, null)).toMatchObject({ ok: false });
     await redirectsToLogin(() => actions.deleteProject("koi-pond"));
+    expect(await actions.savePrompt({ title: "x" }, null)).toMatchObject({ ok: false });
+    await redirectsToLogin(() => actions.deletePrompt("neon-koi"));
     await redirectsToLogin(() => actions.approveMemory(ID));
     request.headers = new Headers({ host: "garden.test" }); // no Origin at all
     await redirectsToLogin(() => actions.removeMemory(ID));

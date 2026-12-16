@@ -2,7 +2,7 @@ import "server-only";
 import { destroyAsset, findAsset, firstBytes, FOLDERS, newPublicId, type ResourceType } from "./cloudinary";
 import { db, StoreError } from "./db";
 import { cloudinaryEnv } from "./env";
-import type { ProjectAttachment, ProjectMedia, UploadLimits } from "./types";
+import type { GalleryItem, ProjectAttachment, ProjectMedia, UploadLimits } from "./types";
 
 /**
  * The project uploads the dashboard sent to Cloudinary, tracked in the
@@ -154,6 +154,26 @@ export async function resolveMedia(media: ProjectMedia, existing: ProjectMedia |
     ...(cover && { posterPublicId: cover.public_id }),
   };
 }
+
+/**
+ * Checks every picture and video in a prompt's gallery (and each video's cover)
+ * the same way, keeping the descriptions and framing typed in the editor but the
+ * addresses and sizes Cloudinary reports. Gallery items are always uploads.
+ */
+export async function resolveGallery(items: GalleryItem[], limits: UploadLimits): Promise<GalleryItem[]> {
+  return Promise.all(
+    items.map(async (item): Promise<GalleryItem> => {
+      const main = await checkedAsset(item.publicId, item.type, "media", limits);
+      const base = { src: main.secure_url!, publicId: main.public_id, width: main.width!, height: main.height!, alt: item.alt, focus: item.focus };
+      if (item.type === "image") return { type: "image", ...base };
+      const cover = await checkedAsset(item.posterPublicId, "image", "poster", limits);
+      return { type: "video", ...base, poster: cover.secure_url!, posterPublicId: cover.public_id };
+    })
+  );
+}
+
+/** The upload ids a prompt's gallery uses: each picture or video, and each video's cover. */
+export const galleryUploads = (items: GalleryItem[]) => items.flatMap((g) => (g.type === "video" ? [g.publicId, g.posterPublicId] : [g.publicId])).filter(Boolean);
 
 /** The upload ids a project uses: its picture or video, the video's cover, and its ZIP downloads. */
 export const uploadsOf = (project: { media: ProjectMedia; attachments?: ProjectAttachment[] }) =>

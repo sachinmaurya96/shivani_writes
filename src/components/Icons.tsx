@@ -138,6 +138,7 @@ export const SearchIcon = (p: P) => <Line {...p} d="M11 18a7 7 0 1 0 0-14 7 7 0 
 export const ExternalIcon = (p: P) => <Line {...p} d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />;
 export const CopyIcon = (p: P) => <Line {...p} d="M9 9h10v11H9zM5 15V4h10" />;
 export const PlusIcon = (p: P) => <Line {...p} d="M12 5v14M5 12h14" />;
+export const MinusIcon = (p: P) => <Line {...p} d="M5 12h14" />;
 export const TrashIcon = (p: P) => <Line {...p} d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5M13.5 10.5v5" />;
 export const EyeIcon = (p: P) => (
   <Line {...p} d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />

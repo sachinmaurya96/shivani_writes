@@ -214,7 +214,7 @@ export async function setPublished(slug: string, published: boolean) {
 }
 
 /** Tags already in use, most used first, to suggest in the editor. */
-export function tagsInUse(projects: Project[]) {
+export function tagsInUse(projects: { tags: string[] }[]) {
   const uses = new Map<string, number>();
   for (const t of projects.flatMap((p) => p.tags)) uses.set(t, (uses.get(t) ?? 0) + 1);
   return [...uses].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t);
