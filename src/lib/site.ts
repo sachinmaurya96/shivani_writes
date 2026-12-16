@@ -93,9 +93,20 @@ export const nav = [
 ];
 
 /** The casual links across the top of every page. The logo in the middle goes home. */
-export const topLinks = [
+export const topLinks: {
+  href: string;
+  label: string;
+  children?: { href: string; label: string; description: string }[];
+}[] = [
   { href: "/projects", label: "my projects" },
-  { href: "/skills", label: "claude skills" },
+  {
+    href: "/skills",
+    label: "resources",
+    children: [
+      { href: "/skills", label: "Skills", description: "Free Claude skills to download" },
+      { href: "/prompts", label: "Prompts", description: "Image inspiration, with the prompt" },
+    ],
+  },
   { href: "/about", label: "about me" },
   { href: "/memory", label: "make a memory" },
 ];

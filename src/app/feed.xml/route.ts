@@ -1,5 +1,7 @@
 import { getProjects } from "@/lib/content";
 import { absoluteUrl } from "@/lib/format";
+import { promptCover, stillOf } from "@/lib/gallery";
+import { getPrompts } from "@/lib/prompt-store";
 import { FEED } from "@/lib/seo";
 import { site } from "@/lib/site";
 
@@ -10,23 +12,41 @@ const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;
 const rfc822 = (date: string) => new Date(date).toUTCString();
 const imageType = (src: string) => ({ webp: "image/webp", png: "image/png", gif: "image/gif", avif: "image/avif" })[src.split("?")[0].split(".").pop()?.toLowerCase() ?? ""] ?? "image/jpeg";
 
-/** An RSS feed of published projects, newest first, for feed readers and search engines. */
-export async function GET() {
-  const projects = await getProjects();
-  const items = projects.map((p) => {
-    const url = absoluteUrl(`/projects/${p.slug}`);
-    const cover = absoluteUrl(p.media.type === "video" ? p.media.poster : p.media.src);
-    return `    <item>
-      <title>${escape(p.title)}</title>
-      <link>${url}</link>
-      <guid isPermaLink="true">${url}</guid>
-      <pubDate>${rfc822(p.date)}</pubDate>
-      <description>${escape(p.summary)}</description>
-${p.tags.map((t) => `      <category>${escape(t)}</category>`).join("\n")}
-      <enclosure url="${escape(cover)}" length="0" type="${imageType(cover)}" />
+const item = (entry: { url: string; title: string; date: string; text: string; tags: string[]; cover: string }) => `    <item>
+      <title>${escape(entry.title)}</title>
+      <link>${entry.url}</link>
+      <guid isPermaLink="true">${entry.url}</guid>
+      <pubDate>${rfc822(entry.date)}</pubDate>
+      <description>${escape(entry.text)}</description>
+${entry.tags.map((t) => `      <category>${escape(t)}</category>`).join("\n")}
+      <enclosure url="${escape(entry.cover)}" length="0" type="${imageType(entry.cover)}" />
     </item>`;
-  });
-  const updated = projects.map((p) => p.updatedAt ?? p.date).sort().at(-1);
+
+/** An RSS feed of published projects and AI prompts, newest first, for feed readers and search engines. */
+export async function GET() {
+  const [projects, prompts] = await Promise.all([getProjects(), getPrompts()]);
+  const entries = [
+    ...projects.map((p) => ({
+      url: absoluteUrl(`/projects/${p.slug}`),
+      title: p.title,
+      date: p.date,
+      text: p.summary,
+      tags: p.tags,
+      cover: absoluteUrl(p.media.type === "video" ? p.media.poster : p.media.src),
+      updated: p.updatedAt ?? p.date,
+    })),
+    ...prompts.map((p) => ({
+      url: absoluteUrl(`/prompts/${p.slug}`),
+      title: p.title,
+      date: p.date,
+      text: p.subtitle,
+      tags: p.tags,
+      cover: absoluteUrl(stillOf(promptCover(p))),
+      updated: p.updatedAt ?? p.date,
+    })),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  const items = entries.map(item);
+  const updated = entries.map((e) => e.updated).sort().at(-1);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>

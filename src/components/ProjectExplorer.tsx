@@ -14,12 +14,13 @@ const monthOf = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { mon
 const PILL_TAGS = 10;
 
 /** One stretch of branch per project. It bulges toward the card so the blossom sits right beside it. */
-function Stem({ side }: { side: "left" | "right" }) {
+function Stem({ side, straight = false }: { side: "left" | "right"; straight?: boolean }) {
   const bulge = side === "right" ? 74 : 46;
+  const path = straight ? "M60 0V100" : `M60 0C${bulge} 30 ${bulge} 70 60 100`;
   return (
     <svg className="bloom__stem" viewBox="0 0 120 100" preserveAspectRatio="none" aria-hidden="true">
-      <path className="bloom__bark" d={`M60 0C${bulge} 30 ${bulge} 70 60 100`} vectorEffect="non-scaling-stroke" />
-      <path className="bloom__grain" d={`M60 0C${bulge} 30 ${bulge} 70 60 100`} vectorEffect="non-scaling-stroke" />
+      <path className="bloom__bark" d={path} vectorEffect="non-scaling-stroke" />
+      <path className="bloom__grain" d={path} vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -40,9 +41,12 @@ function Blossom() {
  * you scroll and each project opens as a blossom; hover one and it turns and
  * lets a few petals go. Search and tag filters ride along in a glass bar.
  */
-export function ProjectExplorer({ projects }: { projects: Project[] }) {
+export function ProjectExplorer({ projects, kind = "projects" }: { projects: Project[]; kind?: "projects" | "skills" }) {
   const [query, setQuery] = useState("");
   const [tag, setTag] = useState<string | null>(null);
+  const [view, setView] = useState<"grid" | "branch">(kind === "skills" ? "grid" : "branch");
+  const isGrid = kind === "skills" && view === "grid";
+  const itemName = kind === "skills" ? "skill" : "project";
   const listRef = useRef<HTMLOListElement>(null);
 
   // the most used tags, so the bar stays small as projects pile up
@@ -63,6 +67,29 @@ export function ProjectExplorer({ projects }: { projects: Project[] }) {
         (!q || [p.title, p.summary, ...p.tags].some((text) => text.toLowerCase().includes(q)))
     );
   }, [projects, query, tag]);
+
+  // The grid pairs cards on one track. Branch view staggers cards across two
+  // tracks so content can grow without overlapping the next card on that side.
+  const layout = useMemo(() => {
+    const tracks: string[] = [];
+    let pairIndex = 0;
+    let pairRow = 0;
+    const entries = results.map((project, i) => {
+      const month = monthOf(project.date);
+      const newMonth = i === 0 || monthOf(results[i - 1].date) !== month;
+      const lastInMonth = i === results.length - 1 || monthOf(results[i + 1].date) !== month;
+      const monthRow = newMonth ? tracks.push("54px") : null;
+      if (newMonth) pairIndex = 0;
+      if (isGrid && pairIndex % 2 === 0) pairRow = tracks.push("auto");
+      const row = isGrid ? pairRow : tracks.push("minmax(160px, auto)");
+      if (!isGrid && lastInMonth) tracks.push("minmax(160px, auto)");
+      const right = isGrid ? pairIndex % 2 === 1 : i % 2 === 0;
+      const side: "left" | "right" = right ? "right" : "left";
+      pairIndex++;
+      return { project, side, month, monthRow, row, lastInMonth };
+    });
+    return { entries, tracks: [...tracks, "44px"].join(" "), endRow: tracks.length + 1 };
+  }, [results, isGrid]);
 
   const clear = () => {
     setQuery("");
@@ -86,7 +113,7 @@ export function ProjectExplorer({ projects }: { projects: Project[] }) {
     );
     list.querySelectorAll<HTMLElement>(".bloom:not([data-grown]), .branch__month:not([data-grown])").forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [results]);
+  }, [results, view]);
 
   // hovering a project lets a few petals go from its blossom
   useEffect(() => {
@@ -117,15 +144,15 @@ export function ProjectExplorer({ projects }: { projects: Project[] }) {
       list.removeEventListener("pointerover", onOver);
       list.removeEventListener("pointerleave", onLeave);
     };
-  }, []);
+  }, [results, view]);
 
   return (
     <div className="explorer">
       <div className="explorer__bar">
         <label className="explorer__search">
           <SearchIcon size={18} />
-          <span className="sr-only">Search projects</span>
-          <input type="search" placeholder="Search projects, tools and tags" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <span className="sr-only">Search {kind}</span>
+          <input type="search" placeholder={`Search ${kind}, tools and tags`} value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         <div className="explorer__topics" role="group" aria-label="Filter by tag">
           {tags.map((t) => (
@@ -136,40 +163,39 @@ export function ProjectExplorer({ projects }: { projects: Project[] }) {
         </div>
       </div>
 
-      <p className="explorer__count" aria-live="polite">
-        <span>
-          {results.length} {results.length === 1 ? "project" : "projects"} on the branch
-        </span>
-        {filtered ? (
-          <button type="button" className="link-button" onClick={clear}>
-            Clear filters
-          </button>
-        ) : null}
-      </p>
+      <div className="explorer__toolbar">
+        <p className="explorer__count" aria-live="polite">
+          <span>{results.length} {results.length === 1 ? itemName : kind} on the branch</span>
+          {filtered ? <button type="button" className="link-button" onClick={clear}>Clear filters</button> : null}
+        </p>
+        {kind === "skills" && (
+          <div className="explorer__views" role="group" aria-label="Skills layout">
+            <button type="button" aria-pressed={isGrid} onClick={() => setView("grid")}>Grid</button>
+            <button type="button" aria-pressed={!isGrid} onClick={() => setView("branch")}>Branch</button>
+          </div>
+        )}
+      </div>
 
       {results.length ? (
-        <ol className="branch" ref={listRef}>
-          {results.map((project, i) => {
-            const side = i % 2 ? "left" : "right";
-            const month = monthOf(project.date);
-            const newMonth = i === 0 || monthOf(results[i - 1].date) !== month;
+        <ol className={`branch${isGrid ? " branch--grid" : ""}`} ref={listRef} style={{ gridTemplateRows: layout.tracks }}>
+          {layout.entries.map(({ project, side, month, monthRow, row, lastInMonth }) => {
             const cover = project.media.type === "video" ? project.media.poster : project.media.src;
             return (
               <Fragment key={project.slug}>
-                {newMonth && (
-                  <li className="branch__month" aria-hidden="true">
+                {monthRow && (
+                  <li className="branch__month" style={{ gridRow: monthRow }} aria-hidden="true">
                     <span>{month}</span>
                   </li>
                 )}
-                <li className="bloom" data-side={side}>
+                <li className="bloom" data-side={side} data-month-end={lastInMonth || undefined} style={{ gridRow: `${row} / span ${isGrid ? 1 : 2}` }}>
                   <div className="bloom__node">
-                    <Stem side={side} />
+                    <Stem side={side} straight={isGrid} />
                     <span className="bloom__twig" />
                     <Blossom />
                   </div>
                   <article className="bloom__card">
                     <div className="bloom__shot">
-                      <Image src={cover} alt="" width={project.media.width} height={project.media.height} sizes="(max-width: 760px) 90vw, 460px" />
+                      <Image src={cover} alt="" width={project.media.width} height={project.media.height} sizes="(max-width: 760px) calc(100vw - 96px), (max-width: 1000px) 42vw, 400px" />
                       {project.media.type === "video" && <span className="bloom__badge">video</span>}
                     </div>
                     <div className="bloom__meta">
@@ -187,7 +213,7 @@ export function ProjectExplorer({ projects }: { projects: Project[] }) {
                         ))}
                       </ul>
                       <span className="bloom__cta" aria-hidden="true">
-                        See the project <ArrowIcon size={15} />
+                        See the {itemName} <ArrowIcon size={15} />
                       </span>
                     </div>
                   </article>
@@ -195,7 +221,7 @@ export function ProjectExplorer({ projects }: { projects: Project[] }) {
               </Fragment>
             );
           })}
-          <li className="branch__end" aria-hidden="true" />
+          <li className="branch__end" style={{ gridRow: layout.endRow }} aria-hidden="true" />
         </ol>
       ) : (
         <div className="explorer__empty">

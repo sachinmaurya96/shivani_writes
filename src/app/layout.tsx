@@ -11,7 +11,8 @@ import { LiveUpdates } from "@/components/LiveUpdates";
 import { Nav } from "@/components/Nav";
 import { SeasonProvider } from "@/components/SeasonProvider";
 import { SideDock } from "@/components/SideDock";
-import { DEFAULT_SEASON, SEASON_SCRIPT, THEME_COLOR } from "@/lib/season";
+import { SEASON_SCRIPT, THEME_COLOR } from "@/lib/season";
+import { getDefaultSeason } from "@/lib/site-season";
 import { DEFAULT_SHARE_IMAGE } from "@/lib/seo";
 import { site, socials } from "@/lib/site";
 
@@ -51,14 +52,14 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = {
-  themeColor: THEME_COLOR[DEFAULT_SEASON],
-  colorScheme: "light",
-};
+export async function generateViewport(): Promise<Viewport> {
+  return { themeColor: THEME_COLOR[await getDefaultSeason()], colorScheme: "light" };
+}
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const defaultSeason = await getDefaultSeason();
   return (
-    <html lang="en" data-season={DEFAULT_SEASON} suppressHydrationWarning>
+    <html lang="en" data-season={defaultSeason} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SEASON_SCRIPT }} />
       </head>
@@ -66,7 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="skip-link">
           Skip to content
         </a>
-        <SeasonProvider>
+        <SeasonProvider defaultSeason={defaultSeason}>
           <GardenShell />
           <Nav />
           <main id="main">{children}</main>

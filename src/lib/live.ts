@@ -3,17 +3,20 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { PROJECTS_TAG } from "./content";
 import { db, StoreError } from "./db";
 import { MEMORIES_TAG } from "./memory-store";
+import { PROMPTS_TAG } from "./prompt-store";
 import { TRACKS_TAG } from "./tracks";
+import { SEASON_TAG } from "./site-season";
 
 /**
- * A fingerprint of everything the public pages show: published projects, the
- * relaxation tracks (and which are hidden) and the approved memories. It
+ * A fingerprint of everything the public pages show: published projects and
+ * prompt posts, the relaxation tracks (and which are hidden) and the approved memories. It
  * changes whenever any of them is added, edited or removed, wherever that
  * happened (this copy of the site, another one, or the database itself).
  */
 async function fingerprint() {
   const sources = [
     { table: "projects", stamp: "updated_at", filter: ["status", "published"] },
+    { table: "prompt_posts", stamp: "updated_at", filter: ["status", "published"] },
     { table: "tracks", stamp: "updated_at" },
     { table: "memories", stamp: "reviewed_at", filter: ["status", "approved"] },
     { table: "site_settings", stamp: "updated_at" },
@@ -23,7 +26,7 @@ async function fingerprint() {
       let query = db().from(source.table).select(source.stamp, { count: "exact" });
       if ("filter" in source) query = query.eq(source.filter[0], source.filter[1]);
       const { data, count, error } = await query.order(source.stamp, { ascending: false, nullsFirst: false }).limit(1);
-      // before the music migration there are no tracks to show
+      // before their migrations there are no tracks or prompt posts to show
       if (error?.code === "PGRST205" || error?.code === "42P01") return "-";
       if (error) throw new StoreError(`Reading ${source.table} for live updates`, error);
       const latest = (data?.[0] as Record<string, string | null> | undefined)?.[source.stamp] ?? "";
@@ -33,7 +36,7 @@ async function fingerprint() {
   return parts.join("|");
 }
 
-const LIVE_TAGS = [PROJECTS_TAG, TRACKS_TAG, MEMORIES_TAG];
+const LIVE_TAGS = [PROJECTS_TAG, PROMPTS_TAG, TRACKS_TAG, MEMORIES_TAG, SEASON_TAG];
 // read at most this often, however many open pages ask
 const FRESH_FOR = 4000;
 

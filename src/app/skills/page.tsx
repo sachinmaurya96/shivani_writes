@@ -18,6 +18,7 @@ export default async function SkillsPage() {
   return (
     <ProjectCollection
       name="Claude skills"
+      kind="skills"
       description={description}
       path="/skills"
       eyebrow="teach Claude something new"

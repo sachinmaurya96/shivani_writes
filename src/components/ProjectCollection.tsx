@@ -14,12 +14,13 @@ interface Props {
   title: React.ReactNode;
   lede: React.ReactNode;
   projects: Project[];
+  kind?: "projects" | "skills";
   /** Said when the list is empty */
   empty: string;
 }
 
 /** A page listing some of the projects (all of them, the ones with skills, the ones with prompts), with what search engines need to know about it. */
-export function ProjectCollection({ name, description, path, eyebrow, title, lede, projects, empty }: Props) {
+export function ProjectCollection({ name, description, path, eyebrow, title, lede, projects, empty, kind = "projects" }: Props) {
   return (
     <div className="page page--top projects-page">
       <JsonLd
@@ -54,7 +55,7 @@ export function ProjectCollection({ name, description, path, eyebrow, title, led
         <h1 className="garden-head__title">{title}</h1>
         <p className="garden-head__lede">{lede}</p>
       </header>
-      {projects.length ? <ProjectExplorer projects={projects} /> : <p className="garden-head__lede collection__empty">{empty}</p>}
+      {projects.length ? <ProjectExplorer projects={projects} kind={kind} /> : <p className="garden-head__lede collection__empty">{empty}</p>}
     </div>
   );
 }

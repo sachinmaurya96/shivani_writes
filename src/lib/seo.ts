@@ -31,7 +31,7 @@ export interface PageSeo {
 /** The x.com handle, for Twitter cards (never shown on the page itself). */
 const twitterHandle = socials.find((s) => s.key === "x")?.handle;
 
-export const FEED = { url: "/feed.xml", title: `${site.name} · new projects` };
+export const FEED = { url: "/feed.xml", title: `${site.name} · new projects and AI prompts` };
 
 export const DEFAULT_SHARE_IMAGE = { url: "/images/og/home.jpg", width: 1200, height: 630, alt: `${site.name}: I build beautiful little things with AI` };
 
