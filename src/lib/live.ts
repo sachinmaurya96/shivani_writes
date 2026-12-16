@@ -5,6 +5,7 @@ import { db, StoreError } from "./db";
 import { MEMORIES_TAG } from "./memory-store";
 import { PROMPTS_TAG } from "./prompt-store";
 import { TRACKS_TAG } from "./tracks";
+import { SEASON_TAG } from "./site-season";
 
 /**
  * A fingerprint of everything the public pages show: published projects and
@@ -35,7 +36,7 @@ async function fingerprint() {
   return parts.join("|");
 }
 
-const LIVE_TAGS = [PROJECTS_TAG, PROMPTS_TAG, TRACKS_TAG, MEMORIES_TAG];
+const LIVE_TAGS = [PROJECTS_TAG, PROMPTS_TAG, TRACKS_TAG, MEMORIES_TAG, SEASON_TAG];
 // read at most this often, however many open pages ask
 const FRESH_FOR = 4000;
 

@@ -3,8 +3,12 @@ export type Season = "sakura" | "autumn" | "winter";
 
 export const SEASONS: Season[] = ["sakura", "autumn", "winter"];
 
-/** What a visitor sees until they pick a season. It's winter now: change this when the season turns. */
+/** Fallback until a website default is saved from the dashboard. */
 export const DEFAULT_SEASON: Season = "winter";
+
+export function isSeason(value: unknown): value is Season {
+  return typeof value === "string" && SEASONS.includes(value as Season);
+}
 
 /** A season the visitor picked themselves. (The old "season" key also held the default, so it isn't reused.) */
 export const SEASON_KEY = "season-choice";
@@ -17,4 +21,4 @@ export const THEME_COLOR: Record<Season, string> = {
 };
 
 /** Runs before the first paint, so a visitor's own choice shows at once instead of flashing the default. */
-export const SEASON_SCRIPT = `(function(){try{var s=localStorage.getItem(${JSON.stringify(SEASON_KEY)});if(${JSON.stringify(SEASONS)}.indexOf(s)>-1)document.documentElement.dataset.season=s}catch(e){}})()`;
+export const SEASON_SCRIPT = `(function(){try{if(/^\\/dashboard(?:\\/|$)/.test(location.pathname))return;var s=localStorage.getItem(${JSON.stringify(SEASON_KEY)});if(${JSON.stringify(SEASONS)}.indexOf(s)>-1)document.documentElement.dataset.season=s}catch(e){}})()`;

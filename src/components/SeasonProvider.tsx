@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { DEFAULT_SEASON, SEASON_KEY, SEASONS, THEME_COLOR, type Season } from "@/lib/season";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { DEFAULT_SEASON, isSeason, SEASON_KEY, SEASONS, THEME_COLOR, type Season } from "@/lib/season";
 import { bus } from "./garden/bus";
 
 export { SEASONS, type Season };
@@ -21,18 +22,19 @@ function steer(season: Season, now = false) {
   }
 }
 
-export function SeasonProvider({ children }: { children: React.ReactNode }) {
-  const [season, setSeason] = useState<Season>(DEFAULT_SEASON);
+export function SeasonProvider({ children, defaultSeason }: { children: React.ReactNode; defaultSeason: Season }) {
+  const pathname = usePathname();
+  const dashboard = pathname === "/dashboard" || pathname.startsWith("/dashboard/");
+  const [choice, setChoice] = useState<Season | null>(null);
+  const season = dashboard ? defaultSeason : choice ?? defaultSeason;
+  const initialized = useRef(false);
 
   // a season the visitor picked on an earlier visit (the layout's inline script has already painted it)
   useEffect(() => {
     try {
       localStorage.removeItem("season");
-      const saved = localStorage.getItem(SEASON_KEY) as Season | null;
-      if (saved && SEASONS.includes(saved)) {
-        setSeason(saved);
-        steer(saved, true);
-      }
+      const saved = localStorage.getItem(SEASON_KEY);
+      if (isSeason(saved)) setChoice(saved);
     } catch {
       /* storage unavailable: keep the default */
     }
@@ -41,13 +43,14 @@ export function SeasonProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.season = season;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[season]);
-    steer(season);
+    steer(season, !initialized.current);
+    initialized.current = true;
   }, [season]);
 
   // only a season someone picks is remembered, so the default can change with the real seasons
   const choose = useCallback((next: Season) => {
     bus.gust += 2.4; // a gust of wind carries the season in
-    setSeason(next);
+    setChoice(next);
     try {
       localStorage.setItem(SEASON_KEY, next);
     } catch {

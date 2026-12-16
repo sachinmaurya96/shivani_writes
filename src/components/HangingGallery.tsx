@@ -151,7 +151,7 @@ export function HangingGallery({ projects }: { projects: Project[] }) {
   }, [projects]);
 
   return (
-    <ul className="gallery" ref={listRef}>
+    <ul className="ema-rack" ref={listRef}>
       {projects.map((project, i) => {
         const scene = sceneStyle(project);
         const href = `/projects/${project.slug}`;

@@ -26,7 +26,9 @@ import { LIMITS, withinLimits } from "@/lib/rate-limit";
 import { isSameOrigin, visitorKey } from "@/lib/request";
 import { checkTrack } from "@/lib/track-draft";
 import { relaxTracks } from "@/lib/relax";
-import { settingsReady } from "@/lib/settings";
+import { settingsReady, writeSetting } from "@/lib/settings";
+import { isSeason } from "@/lib/season";
+import { DEFAULT_SEASON_SETTING, SEASON_TAG } from "@/lib/site-season";
 import { createTrack, deleteTrackRecord, isTrackId, setTrackHidden, TRACKS_TAG, updateTrackDetails, uploadedTrackId } from "@/lib/tracks";
 import { uploadLimits } from "@/lib/uploads";
 
@@ -92,6 +94,22 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
 export async function logout() {
   await endSession();
   redirect("/dashboard/login");
+}
+
+/** The dashboard's season switch changes the default for the entire website. */
+export async function saveDefaultSeason(input: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!(await isAdminRequest())) return { ok: false, error: SIGNED_OUT };
+  if (!isSeason(input)) return { ok: false, error: "Choose Sakura spring, Autumn or Winter." };
+  try {
+    if (!(await settingsReady())) return { ok: false, error: "One setup step first: run supabase/migrations/20261210120000_site_settings.sql in Supabase." };
+    await writeSetting(DEFAULT_SEASON_SETTING, input);
+  } catch (problem) {
+    console.error("Saving the default season failed.", problem instanceof Error ? problem.message : problem);
+    return { ok: false, error: "The season didn't save. Please try again." };
+  }
+  updateTag(SEASON_TAG);
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** Creates a project, or updates the one at `originalSlug`. */
